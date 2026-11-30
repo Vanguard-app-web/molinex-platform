@@ -38,6 +38,7 @@ using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Transform;
 using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources;
 using Molinex.Platform.CommercialEngagement.Interfaces.Rest;
 using Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources;
+using Molinex.Platform.CommercialEngagement.Interfaces.Rest.Transform;
 using Molinex.Platform.CommercialEngagement.Interfaces.Acl;
 using Molinex.Platform.Shared.Infrastructure.Persistence.EntityFrameworkCore.Configuration;
 using Factory = Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails.ProblemDetailsFactory;
@@ -100,6 +101,12 @@ Check("purchase state codes round trip and reject unknown states", () => {
 Check("catalog defines three server controlled plans", () => {
     Require(PlanDefinition.Catalog.Length == 3 && PlanDefinition.Find("BASIC")!.Amount == 99m);
     Require(PlanDefinition.Catalog.All(p => p.Currency == "PEN" && p.Amount > 0) && PlanDefinition.Find("UNKNOWN") == null);
+    Require(PlanDefinition.Catalog.All(p => !string.IsNullOrWhiteSpace(p.Description) && p.FeatureAvailability.Length == 9));
+    Require(PlanDefinition.Find("BASIC")!.FeatureAvailability.Count(feature => feature.Included) == 3);
+    Require(PlanDefinition.Find("PROFESSIONAL")!.FeatureAvailability.Count(feature => feature.Included) == 6);
+    Require(PlanDefinition.Find("ENTERPRISE")!.FeatureAvailability.All(feature => feature.Included));
+    var resource = CommercialResourceAssembler.ToResource(PlanDefinition.Find("BASIC")!);
+    Require(resource.Description.Length > 20 && resource.FeatureAvailability.Any(feature => !feature.Included));
 });
 await CheckAsync("invalid plan does not create checkout or purchase", async () => {
     var repo = new MemoryPurchases(); var checkout = new TestCheckout();
