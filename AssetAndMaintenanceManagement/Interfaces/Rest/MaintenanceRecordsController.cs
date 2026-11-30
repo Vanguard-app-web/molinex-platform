@@ -7,6 +7,7 @@ using Molinex.Platform.AssetAndMaintenanceManagement.Domain.Model.Errors;
 using Molinex.Platform.AssetAndMaintenanceManagement.Domain.Model.Queries;
 using Molinex.Platform.AssetAndMaintenanceManagement.Interfaces.Rest.Resources;
 using Molinex.Platform.AssetAndMaintenanceManagement.Interfaces.Rest.Transform;
+using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates;
 using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Pipeline.Middleware.Attributes;
 using Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails;
 
@@ -31,6 +32,15 @@ public class MaintenanceRecordsController(
     public async Task<IActionResult> CreateMaintenanceRecord([FromBody] CreateMaintenanceRecordResource resource,
         CancellationToken cancellationToken)
     {
+        if (HttpContext.Items[AuthorizeAttribute.UserItemKey] is not User { Active: true } principal)
+            return problemDetailsFactory.ToActionResult(this, SharedErrors.Unauthorized);
+
+        // Until IAM provides a profile name, use the verified account email (or its stable ID).
+        // Never trust technician identity supplied by the request body.
+        var principalId = principal.Id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var email = principal.Email.Address;
+        var displayName = email.Length <= 100 ? email : $"User {principalId}";
+        resource = resource with { TechnicianId = principalId, TechnicianName = displayName };
         var command = RecordMaintenanceCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
             .SendCommandAsync<RecordMaintenanceCommand, Result<MaintenanceRecord>>(command, cancellationToken);
