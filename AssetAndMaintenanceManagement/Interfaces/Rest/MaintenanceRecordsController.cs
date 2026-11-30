@@ -30,7 +30,8 @@ public class MaintenanceRecordsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateMaintenanceRecord([FromBody] CreateMaintenanceRecordResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         if (HttpContext.Items[AuthorizeAttribute.UserItemKey] is not User { Active: true } principal)
             return problemDetailsFactory.ToActionResult(this, SharedErrors.Unauthorized);
@@ -55,7 +56,8 @@ public class MaintenanceRecordsController(
     [ProducesResponseType<IEnumerable<MaintenanceRecordResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetMaintenanceRecords([FromQuery] long? machineId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var records = await queryService.Handle(new GetMaintenanceRecordsQuery(machineId), cancellationToken);
         return Ok(records.Select(MaintenanceRecordResourceFromEntityAssembler.ToResourceFromEntity));
@@ -66,7 +68,8 @@ public class MaintenanceRecordsController(
     [ProducesResponseType<IEnumerable<MaintenanceRecordResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMaintenanceHistory(long machineId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetMaintenanceHistory(long machineId, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var result = await queryService.Handle(new GetMaintenanceHistoryQuery(machineId), cancellationToken);
         return result.Match(
@@ -79,7 +82,8 @@ public class MaintenanceRecordsController(
     [ProducesResponseType<MaintenanceRecordResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMaintenanceRecordById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetMaintenanceRecordById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var record = await queryService.Handle(new GetMaintenanceRecordByIdQuery(id), cancellationToken);
         return record is null

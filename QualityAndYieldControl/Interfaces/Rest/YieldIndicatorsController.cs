@@ -23,7 +23,8 @@ public class YieldIndicatorsController(IQualityQueryService queryService, Proble
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetYieldIndicators([FromQuery] long? productionRecordId,
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var result = await queryService.Handle(new GetYieldIndicatorsQuery(productionRecordId, from, to),
             cancellationToken);

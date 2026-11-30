@@ -37,6 +37,7 @@ using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest;
 using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Transform;
 using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources;
 using Molinex.Platform.CommercialEngagement.Interfaces.Rest;
+using Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources;
 using Molinex.Platform.CommercialEngagement.Interfaces.Acl;
 using Factory = Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails.ProblemDetailsFactory;
 
@@ -216,9 +217,9 @@ await CheckAsync("subscription endpoint reads only authenticated member mill", a
     var repo = ActivePlan(); var user = Role("ADMINISTRATOR");
     var controller = new SubscriptionController(new SubscriptionAccessFacade(repo)) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
     controller.HttpContext.Items["User"] = user;
-    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionAccess { State: "ACTIVE" });
+    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionResource { State: "ACTIVE" });
     controller.HttpContext.Items["User"] = User.Register(new EmailAddress("other@example.test"), "hash", "Other", "ADMINISTRATOR", 8);
-    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionAccess { State: "INACTIVE" });
+    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionResource { State: "INACTIVE" });
 });
 await CheckAsync("membership endpoints hide other mills and reject non administrator management", async () => {
     var users = new MemoryUsers(); var current = Role("ADMINISTRATOR"); await users.AddAsync(current);

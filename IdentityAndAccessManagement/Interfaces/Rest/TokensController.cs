@@ -20,7 +20,8 @@ public class TokensController(IMediator mediator, ProblemDetailsFactory problemD
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateToken([FromBody] SignInResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = SignInCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator

@@ -29,7 +29,8 @@ public class ProductionRecordsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateProductionRecord([FromBody] CreateProductionRecordResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = RecordProductionInformationCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
@@ -48,7 +49,8 @@ public class ProductionRecordsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateProductionRecord(long id, [FromBody] UpdateProductionRecordResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = UpdateProductionInformationCommandFromResourceAssembler.ToCommandFromResource(id, resource);
         var result = await mediator
@@ -63,7 +65,8 @@ public class ProductionRecordsController(
     [ProducesResponseType<IEnumerable<ProductionRecordResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetProductionRecords([FromQuery] long? batchId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var result = await queryService.Handle(new GetProductionRecordsQuery(batchId, null, null), cancellationToken);
         return result.Match(
@@ -77,7 +80,8 @@ public class ProductionRecordsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetProductionHistory([FromQuery] DateTime? from, [FromQuery] DateTime? to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var result = await queryService.Handle(new GetProductionHistoryQuery(from, to), cancellationToken);
         return result.Match(
@@ -90,7 +94,8 @@ public class ProductionRecordsController(
     [ProducesResponseType<ProductionRecordResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProductionRecordById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetProductionRecordById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var record = await queryService.Handle(new GetProductionRecordByIdQuery(id), cancellationToken);
         return record is null

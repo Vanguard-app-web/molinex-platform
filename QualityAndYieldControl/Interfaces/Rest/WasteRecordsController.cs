@@ -30,7 +30,8 @@ public class WasteRecordsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateWasteRecord([FromBody] CreateWasteRecordResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = RecordWasteCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
@@ -46,7 +47,8 @@ public class WasteRecordsController(
     [ProducesResponseType<IEnumerable<WasteRecordResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetWasteRecords([FromQuery] long? productionRecordId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var wasteRecords = await queryService.Handle(new GetWasteRecordsQuery(productionRecordId), cancellationToken);
         return Ok(wasteRecords.Select(WasteRecordResourceFromEntityAssembler.ToResourceFromEntity));
@@ -57,7 +59,8 @@ public class WasteRecordsController(
     [ProducesResponseType<WasteRecordResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetWasteRecordById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetWasteRecordById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var wasteRecord = await queryService.Handle(new GetWasteRecordByIdQuery(id), cancellationToken);
         return wasteRecord is null

@@ -29,7 +29,8 @@ public class MachinesController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateMachine([FromBody] CreateMachineResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = RegisterMachineCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator.SendCommandAsync<RegisterMachineCommand, Result<Machine>>(command, cancellationToken);
@@ -43,7 +44,8 @@ public class MachinesController(
     [EndpointSummary("List machines")]
     [ProducesResponseType<IEnumerable<MachineResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMachines(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetMachines(CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var machines = await queryService.Handle(new GetMachinesQuery(), cancellationToken);
         return Ok(machines.Select(MachineResourceFromEntityAssembler.ToResourceFromEntity));
@@ -54,7 +56,8 @@ public class MachinesController(
     [ProducesResponseType<MachineResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMachineById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetMachineById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var machine = await queryService.Handle(new GetMachineByIdQuery(id), cancellationToken);
         return machine is null
@@ -67,7 +70,8 @@ public class MachinesController(
     [ProducesResponseType<MachineStatusResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMachineStatus(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetMachineStatus(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var machine = await queryService.Handle(new GetMachineByIdQuery(id), cancellationToken);
         return machine is null
