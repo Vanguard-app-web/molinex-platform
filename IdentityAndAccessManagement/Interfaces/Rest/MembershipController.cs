@@ -31,4 +31,3 @@ public class MembershipController(IMediator mediator,IUserRepository users,Facto
  [Authorize,HttpPut("users/{id:long}/role"),ProducesResponseType<MemberResource>(200),ProducesResponseType<ProblemDetails>(409)]
  public async Task<IActionResult> Assign(long id,AssignRoleResource r,CancellationToken t){if(Current.Role!=Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates.User.AdministratorRole)return ForbidResult();var u=await users.FindByIdAsync(id,t);if(u==null||u.MillId!=Current.MillId)return NotFound();return Outcome(await mediator.SendCommandAsync<AssignMemberRoleCommand,Result<User>>(new(id,r.Role),t));}
 }
-
