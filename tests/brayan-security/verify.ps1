@@ -22,12 +22,30 @@ using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Commands;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Repositories;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.CommandServices;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.OutboundServices;
+using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.QueryServices;
+using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Tokens.Jwt.Services;
+using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Tokens.Jwt.Configuration;
+using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Pipeline.Middleware.Components;
+using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Pipeline.Middleware.Attributes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
+using System.Text;
 
 var passed = 0;
 void Check(string name, Action action) { action(); passed++; Console.WriteLine($"PASS {name}"); }
 void Require(bool condition) { if (!condition) throw new Exception("Regression assertion failed."); }
 async Task CheckAsync(string name, Func<Task> action) { await action(); passed++; Console.WriteLine($"PASS {name}"); }
 User Member(string role = "ADMINISTRATOR") => User.Register(new EmailAddress("security@example.test"), "already-hashed-value", " Test Member ", role, 7);
+const string TestSecret = "synthetic-signing-key-used-only-for-regression-checks-2026";
+TokenService Tokens(string secret = TestSecret, int minutes = 60) => new(Options.Create(new TokenSettings { Secret = secret, ExpirationMinutes = minutes }), TimeProvider.System);
+async Task<bool> Accepted(MemoryUsers repo, string token, TokenService service) {
+    var context = new DefaultHttpContext(); context.Request.Headers.Authorization = "Bearer " + token;
+    await new RequestAuthorizationMiddleware(_ => Task.CompletedTask).InvokeAsync(context, new UserQueryService(repo), service);
+    return context.Items[AuthorizeAttribute.UserItemKey] is User;
+}
 
 Check("roles expose distinct administrator operator and technician permissions", () => {
     Require(RolePermissions.For("ADMINISTRATOR").Contains("MANAGE_USERS"));
@@ -94,7 +112,31 @@ await CheckAsync("updating a missing member returns not found", async () => {
     var result = await new MembershipCommandService(new MemoryUsers(), new TestHashing()).Handle(new UpdateMemberCommand(99, "Member", "", ""), default);
     Require(result.IsFailure && result.Error.Code == "USER_NOT_FOUND");
 });
-Console.WriteLine($"RESULT {passed} passed; 0 failed. Domain and application checks with in-memory repositories; no database, HTTP or payment performed.");
+await CheckAsync("signed jwt authenticates only its current user token version", async () => {
+    var repo = new MemoryUsers(); var user = Member(); await repo.AddAsync(user); var tokens = Tokens();
+    var token = tokens.GenerateToken(user); Require(await Accepted(repo, token, tokens));
+    user.EndSessions(); Require(!await Accepted(repo, token, tokens));
+    Require(await Accepted(repo, tokens.GenerateToken(user), tokens));
+});
+await CheckAsync("a role change invalidates the previously signed session", async () => {
+    var repo = new MemoryUsers(); var user = Member(); await repo.AddAsync(user); var tokens = Tokens();
+    var token = tokens.GenerateToken(user); user.AssignRole("PRODUCTION_OPERATOR");
+    Require(!await Accepted(repo, token, tokens));
+});
+await CheckAsync("legacy jwt without a version claim is rejected without an exception", async () => {
+    var repo = new MemoryUsers(); await repo.AddAsync(Member());
+    var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor {
+        Subject = new ClaimsIdentity([new Claim("sub", "1")]), Issuer = "Molinex.Web", Audience = "Molinex.Vue",
+        Expires = DateTime.UtcNow.AddMinutes(10), SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestSecret)), SecurityAlgorithms.HmacSha256)
+    });
+    Require(!await Accepted(repo, token, Tokens()));
+});
+await CheckAsync("expired or incorrectly signed jwt cannot authenticate a user", async () => {
+    var repo = new MemoryUsers(); var user = Member(); await repo.AddAsync(user);
+    Require(!await Accepted(repo, Tokens(minutes: -5).GenerateToken(user), Tokens()));
+    Require(!await Accepted(repo, Tokens("a-different-synthetic-signing-key-at-least-32-bytes").GenerateToken(user), Tokens()));
+});
+Console.WriteLine($"RESULT {passed} passed; 0 failed. Domain, application and signed-JWT middleware checks with in-memory repositories; no database, HTTP or payment performed.");
 
 sealed class TestHashing : IHashingService {
     public string HashPassword(string password) => "test-hash";

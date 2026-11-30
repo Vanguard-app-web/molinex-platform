@@ -24,7 +24,8 @@ public class TokenService(IOptions<TokenSettings> tokenSettings, TimeProvider ti
             Subject = new ClaimsIdentity([
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email.Address),
-                new Claim(ClaimTypes.Role, user.Role)
+                new Claim(ClaimTypes.Role, user.Role),
+                new Claim("ver", user.TokenVersion.ToString(CultureInfo.InvariantCulture))
             ]),
             Issuer = _settings.Issuer,
             Audience = _settings.Audience,

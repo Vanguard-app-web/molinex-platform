@@ -11,7 +11,7 @@ public class UserRepository(AppDbContext context) : BaseRepository<User>(context
 {
     public async Task<User?> FindByEmailAsync(EmailAddress email, CancellationToken cancellationToken = default)
     {
-        return await Context.Set<User>().AsNoTracking().FirstOrDefaultAsync(user => user.Email == email,
+        return await Context.Set<User>().FirstOrDefaultAsync(user => user.Email == email,
             cancellationToken);
     }
 

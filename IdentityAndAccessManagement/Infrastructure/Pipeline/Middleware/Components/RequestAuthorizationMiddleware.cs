@@ -16,9 +16,11 @@ public class RequestAuthorizationMiddleware(RequestDelegate next)
         if (header is not null && header.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
         {
             var userId = await tokenService.ValidateToken(header[BearerPrefix.Length..].Trim());
-            if (userId.HasValue)
-                context.Items[AuthorizeAttribute.UserItemKey] =
-                    await userQueryService.Handle(new GetUserByIdQuery(userId.Value), context.RequestAborted);
+            if (userId.HasValue) {
+                var user=await userQueryService.Handle(new GetUserByIdQuery(userId.Value),context.RequestAborted);
+                var jwt=new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(header[BearerPrefix.Length..].Trim());
+                if(user is {Active:true} && jwt.Claims.FirstOrDefault(claim => claim.Type == "ver")?.Value == user.TokenVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)) context.Items[AuthorizeAttribute.UserItemKey]=user;
+            }
         }
 
         await next(context);
