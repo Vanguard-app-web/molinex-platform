@@ -18,12 +18,14 @@ using Molinex.Platform.CommercialEngagement.Domain.Repositories;
 using Molinex.Platform.CommercialEngagement.Application.Internal.CommandServices;
 using Molinex.Platform.CommercialEngagement.Application.Internal.QueryServices;
 using Molinex.Platform.CommercialEngagement.Application.Internal.OutboundServices;
+using Molinex.Platform.CommercialEngagement.Application.OutboundServices;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.ValueObjects;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Repositories;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Commands;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.CommandServices;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.OutboundServices;
+using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.QueryServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -35,6 +37,7 @@ using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest;
 using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Transform;
 using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources;
 using Molinex.Platform.CommercialEngagement.Interfaces.Rest;
+using Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources;
 using Molinex.Platform.CommercialEngagement.Interfaces.Acl;
 using Factory = Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails.ProblemDetailsFactory;
 
@@ -180,7 +183,7 @@ await CheckAsync("duplicate administrator email cannot consume paid purchase or 
 });
 await CheckAsync("purchase recovery endpoint hides purchase details without the private token", async () => {
     var repo = new MemoryPurchases(); var purchase = Purchase(); repo.Items.Add(purchase); var provider = Services(repo);
-    var controller = new PurchasesController(null!, repo, provider.GetRequiredService<Factory>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = provider } } };
+    var controller = new PurchasesController(null!, new PlanPurchaseQueryService(repo), provider.GetRequiredService<Factory>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = provider } } };
     Require(await controller.Status(purchase.Id, "wrong", default) is NotFoundResult);
     Require(await controller.Status(Guid.NewGuid(), "synthetic-private-recovery-token", default) is NotFoundResult);
     var result = await controller.Status(purchase.Id, "synthetic-private-recovery-token", default) as OkObjectResult;
@@ -214,15 +217,15 @@ await CheckAsync("subscription endpoint reads only authenticated member mill", a
     var repo = ActivePlan(); var user = Role("ADMINISTRATOR");
     var controller = new SubscriptionController(new SubscriptionAccessFacade(repo)) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
     controller.HttpContext.Items["User"] = user;
-    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionAccess { State: "ACTIVE" });
+    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionResource { State: "ACTIVE" });
     controller.HttpContext.Items["User"] = User.Register(new EmailAddress("other@example.test"), "hash", "Other", "ADMINISTRATOR", 8);
-    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionAccess { State: "INACTIVE" });
+    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionResource { State: "INACTIVE" });
 });
 await CheckAsync("membership endpoints hide other mills and reject non administrator management", async () => {
     var users = new MemoryUsers(); var current = Role("ADMINISTRATOR"); await users.AddAsync(current);
     await users.AddAsync(User.Register(new EmailAddress("other@example.test"), "hash", "Other", "ADMINISTRATOR", 8));
     var provider = Services(new MemoryPurchases());
-    var controller = new MembershipController(null!, users, provider.GetRequiredService<Factory>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = provider } } };
+    var controller = new MembershipController(null!, new UserQueryService(users), provider.GetRequiredService<Factory>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = provider } } };
     controller.HttpContext.Items["User"] = current;
     var members = (await controller.List(default) as OkObjectResult)?.Value as IEnumerable<MemberResource>;
     Require(members != null && members.Count() == 1 && members.Single().MillId == 7);
@@ -269,13 +272,15 @@ sealed class TestCheckout : ISubscriptionCheckout {
     public Task<DateTime> SubscriptionEnd(string id, CancellationToken t) { EndRequests++; return Task.FromResult(DateTime.UtcNow.AddDays(30)); }
     public bool Verify(string body, string signature) => false;
 }
-sealed class MemoryUsers : IUserRepository {
+sealed class MemoryUsers : IUserRepository, IAccountLookup {
     public List<User> Users { get; } = [];
     public Task AddAsync(User user, CancellationToken token = default) { typeof(User).GetProperty(nameof(User.Id))!.SetValue(user, new UserId(Users.Count + 1)); Users.Add(user); return Task.CompletedTask; }
     public Task<User?> FindByIdAsync(long id, CancellationToken token = default) => Task.FromResult(Users.FirstOrDefault(u => u.Id.Value == id));
     public Task<User?> FindByIdAsNoTrackingAsync(long id, CancellationToken token = default) => FindByIdAsync(id, token);
     public Task<bool> ExistsByIdAsync(long id, CancellationToken token = default) => Task.FromResult(Users.Any(u => u.Id.Value == id));
     public Task<User?> FindByEmailAsync(EmailAddress email, CancellationToken token = default) => Task.FromResult(Users.FirstOrDefault(u => u.Email == email));
+    public async Task<bool> Exists(string email, CancellationToken token) =>
+        await FindByEmailAsync(new EmailAddress(email), token) is not null;
     public Task<bool> AnyAsync(CancellationToken token = default) => Task.FromResult(Users.Count > 0);
     public Task<IReadOnlyList<User>> ListAsync(CancellationToken token = default) => Task.FromResult<IReadOnlyList<User>>(Users.ToArray());
 }

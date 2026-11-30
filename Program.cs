@@ -10,12 +10,16 @@ using Molinex.Platform.AssetAndMaintenanceManagement.Application.Internal.QueryS
 using Molinex.Platform.AssetAndMaintenanceManagement.Application.QueryServices;
 using Molinex.Platform.AssetAndMaintenanceManagement.Domain.Repositories;
 using Molinex.Platform.AssetAndMaintenanceManagement.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
+using Molinex.Platform.AssetAndMaintenanceManagement.Interfaces.Acl;
 using Molinex.Platform.CommercialEngagement.Application.CommandServices;
 using Molinex.Platform.CommercialEngagement.Application.Internal.CommandServices;
 using Molinex.Platform.CommercialEngagement.Application.Internal.QueryServices;
 using Molinex.Platform.CommercialEngagement.Application.QueryServices;
 using Molinex.Platform.CommercialEngagement.Domain.Repositories;
 using Molinex.Platform.CommercialEngagement.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
+using Molinex.Platform.CommercialEngagement.Application.OutboundServices;
+using Molinex.Platform.CommercialEngagement.Application.Internal.OutboundServices;
+using Molinex.Platform.CommercialEngagement.Interfaces.Acl;
 using Molinex.Platform.IdentityAndAccessManagement.Application.CommandServices;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.CommandServices;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.OutboundServices;
@@ -26,6 +30,8 @@ using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Commands;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Repositories;
 using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Hashing.BCrypt.Services;
 using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
+using Molinex.Platform.IdentityAndAccessManagement.Application.OutboundServices;
+using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Acl;
 using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Pipeline.Middleware.Extensions;
 using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Tokens.Jwt.Configuration;
 using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Tokens.Jwt.Services;
@@ -45,6 +51,25 @@ using Molinex.Platform.QualityAndYieldControl.Application.OutboundServices.Acl;
 using Molinex.Platform.QualityAndYieldControl.Application.QueryServices;
 using Molinex.Platform.QualityAndYieldControl.Domain.Repositories;
 using Molinex.Platform.QualityAndYieldControl.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
+using Molinex.Platform.QualityAndYieldControl.Interfaces.Acl;
+using Molinex.Platform.OperationalIntelligence.Application.CommandServices;
+using Molinex.Platform.OperationalIntelligence.Application.Internal.CommandServices;
+using Molinex.Platform.OperationalIntelligence.Application.Internal.OutboundServices;
+using Molinex.Platform.OperationalIntelligence.Application.Internal.QueryServices;
+using Molinex.Platform.OperationalIntelligence.Application.OutboundServices;
+using Molinex.Platform.OperationalIntelligence.Application.QueryServices;
+using Molinex.Platform.OperationalIntelligence.Domain.Repositories;
+using Molinex.Platform.OperationalIntelligence.Infrastructure.Notifications;
+using Molinex.Platform.OperationalIntelligence.Infrastructure.Persistence;
+using Molinex.Platform.ReportingAndAnalytics.Application.CommandServices;
+using Molinex.Platform.ReportingAndAnalytics.Application.Internal.CommandServices;
+using Molinex.Platform.ReportingAndAnalytics.Application.Internal.OutboundServices;
+using Molinex.Platform.ReportingAndAnalytics.Application.Internal.QueryServices;
+using Molinex.Platform.ReportingAndAnalytics.Application.OutboundServices;
+using Molinex.Platform.ReportingAndAnalytics.Application.QueryServices;
+using Molinex.Platform.ReportingAndAnalytics.Domain.Repositories;
+using Molinex.Platform.ReportingAndAnalytics.Infrastructure.Persistence;
+using Molinex.Platform.Shared.Application.Context;
 using Molinex.Platform.Shared.Application.Internal.OutboundServices;
 using Molinex.Platform.Shared.Infrastructure.Interfaces.AspNetCore.Configuration;
 using Molinex.Platform.Shared.Infrastructure.Interfaces.AspNetCore.OpenApi;
@@ -80,7 +105,11 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 }));
 
 // OpenAPI document with the JWT Bearer scheme; Scalar is the interactive client.
-builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<ApiResponsesTransformer>();
+});
 
 // Persistence: MySQL through EF Core. The connection string comes from the environment or user secrets.
 builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
@@ -95,6 +124,9 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
 builder.Services.AddScoped<DispatchDomainEventsInterceptor>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IIntegrationEventOutbox, IntegrationEventOutbox>();
+builder.Services.AddScoped<CurrentMillContext>();
+builder.Services.AddScoped<ICurrentMillContext>(services => services.GetRequiredService<CurrentMillContext>());
+builder.Services.AddScoped<ICurrentMillContextAccessor>(services => services.GetRequiredService<CurrentMillContext>());
 
 // Production Management
 builder.Services.AddScoped<IRawMaterialReceptionRepository, RawMaterialReceptionRepository>();
@@ -116,6 +148,7 @@ builder.Services.AddScoped<IMachineRepository, MachineRepository>();
 builder.Services.AddScoped<IMaintenanceRecordRepository, MaintenanceRecordRepository>();
 builder.Services.AddScoped<IMaintenanceCommandService, MaintenanceCommandService>();
 builder.Services.AddScoped<IMaintenanceQueryService, MaintenanceQueryService>();
+builder.Services.AddScoped<IAssetContextFacade, AssetContextFacade>();
 
 // Identity and Access Management
 builder.Services.AddOptions<TokenSettings>()
@@ -133,6 +166,10 @@ builder.Services.AddOptions<TokenSettings>()
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserCommandService, UserCommandService>();
 builder.Services.AddScoped<IUserQueryService, UserQueryService>();
+builder.Services.AddScoped<IMembershipCommandService, MembershipCommandService>();
+builder.Services.AddScoped<IRiceMillRepository, RiceMillRepository>();
+builder.Services.AddScoped<IIamContextFacade, IamContextFacade>();
+builder.Services.AddScoped<IPaidPurchaseService, PaidPurchaseService>();
 builder.Services.AddScoped<IHashingService, HashingService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 
@@ -140,6 +177,28 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ICommercialInquiryRepository, CommercialInquiryRepository>();
 builder.Services.AddScoped<ICommercialCommandService, CommercialCommandService>();
 builder.Services.AddScoped<ICommercialQueryService, CommercialQueryService>();
+builder.Services.AddScoped<IPlanCatalogQueryService, PlanCatalogQueryService>();
+builder.Services.AddScoped<IPlanPurchaseRepository, PlanPurchaseRepository>();
+builder.Services.AddScoped<IPlanPurchaseQueryService, PlanPurchaseQueryService>();
+builder.Services.AddScoped<IPlanPurchaseCommandService, PlanPurchaseCommandService>();
+builder.Services.AddScoped<IPaidPurchaseFacade, PaidPurchaseFacade>();
+builder.Services.AddScoped<ISubscriptionAccessFacade, SubscriptionAccessFacade>();
+builder.Services.AddScoped<IAccountLookup, IamAccountLookup>();
+
+// Operational Intelligence
+builder.Services.AddScoped<IOperationalRepository, OperationalRepository>();
+builder.Services.AddScoped<IAssetLookup, AssetLookup>();
+builder.Services.AddScoped<IOperationalCommandService, OperationalCommandService>();
+builder.Services.AddScoped<IOperationalQueryService, OperationalQueryService>();
+builder.Services.AddHttpClient<IOperationalNotificationAdapter, HttpOperationalNotificationAdapter>();
+builder.Services.AddHostedService<AlertNotificationWorker>();
+
+// Reporting and Analytics (reads source contexts through their published facades)
+builder.Services.AddScoped<IQualityContextFacade, QualityContextFacade>();
+builder.Services.AddScoped<IReportSources, ReportSources>();
+builder.Services.AddScoped<IReportRepository, ReportRepository>();
+builder.Services.AddScoped<IReportCommandService, ReportCommandService>();
+builder.Services.AddScoped<IReportQueryService, ReportQueryService>();
 
 // Mediator: every command runs through logging, exception handling and the transaction (unit of work).
 builder.Services.AddScoped(typeof(ICommandPipelineBehavior<,>), typeof(LoggingCommandBehavior<,>));

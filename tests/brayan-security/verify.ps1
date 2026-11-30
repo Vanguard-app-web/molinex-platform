@@ -33,6 +33,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text;
+using Molinex.Platform.Shared.Infrastructure.Persistence.EntityFrameworkCore.Configuration;
 
 var passed = 0;
 void Check(string name, Action action) { action(); passed++; Console.WriteLine($"PASS {name}"); }
@@ -43,7 +44,8 @@ const string TestSecret = "synthetic-signing-key-used-only-for-regression-checks
 TokenService Tokens(string secret = TestSecret, int minutes = 60) => new(Options.Create(new TokenSettings { Secret = secret, ExpirationMinutes = minutes }), TimeProvider.System);
 async Task<bool> Accepted(MemoryUsers repo, string token, TokenService service) {
     var context = new DefaultHttpContext(); context.Request.Headers.Authorization = "Bearer " + token;
-    await new RequestAuthorizationMiddleware(_ => Task.CompletedTask).InvokeAsync(context, new UserQueryService(repo), service);
+    await new RequestAuthorizationMiddleware(_ => Task.CompletedTask)
+        .InvokeAsync(context, new UserQueryService(repo), service, new CurrentMillContext());
     return context.Items[AuthorizeAttribute.UserItemKey] is User;
 }
 

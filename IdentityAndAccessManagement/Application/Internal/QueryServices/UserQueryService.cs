@@ -11,4 +11,10 @@ public class UserQueryService(IUserRepository userRepository) : IUserQueryServic
     {
         return await userRepository.FindByIdAsNoTrackingAsync(query.Id, cancellationToken);
     }
+
+    public Task<IReadOnlyList<User>> Handle(GetUsersByMillQuery query, CancellationToken cancellationToken) =>
+        userRepository.ListByMillAsNoTrackingAsync(query.MillId, cancellationToken);
+
+    public Task<User?> Handle(GetUserByIdForMillQuery query, CancellationToken cancellationToken) =>
+        userRepository.FindByIdAndMillAsNoTrackingAsync(query.UserId, query.MillId, cancellationToken);
 }

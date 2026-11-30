@@ -37,6 +37,7 @@
   <data name="Production.InvalidProcessName" xml:space="preserve"><value>El nombre del proceso es obligatorio y no puede superar los 100 caracteres.</value></data>
   <data name="Production.InvalidProductionPeriod" xml:space="preserve"><value>La fecha de inicio es obligatoria y la de finalización no puede ser anterior.</value></data>
   <data name="Production.InvalidProductionStatus" xml:space="preserve"><value>El estado debe ser PENDING, IN_PROGRESS, COMPLETED o CANCELLED.</value></data>
+  <data name="Production.InvalidStatusTransition" xml:space="preserve"><value>El estado de producción no puede retroceder ni abandonar un estado terminal.</value></data>
   <data name="Production.InvalidReceptionDate" xml:space="preserve"><value>La fecha de recepción es obligatoria y no puede ser futura.</value></data>
   <data name="Production.InvalidRegistrationDate" xml:space="preserve"><value>La fecha de registro del lote es obligatoria.</value></data>
   <data name="Production.InvalidSupplier" xml:space="preserve"><value>El proveedor es obligatorio y no puede superar los 100 caracteres.</value></data>

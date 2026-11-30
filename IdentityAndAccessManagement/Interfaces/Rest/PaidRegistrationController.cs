@@ -18,7 +18,8 @@ public class PaidRegistrationController(IMediator mediator, Factory errors) : Co
     [ProducesResponseType<ProblemDetails>(403)]
     [ProducesResponseType<ProblemDetails>(409)]
     public async Task<IActionResult> SignUp(PaidRegistrationResource resource,
-        [FromHeader(Name = "X-Purchase-Token")] string token, CancellationToken cancellationToken)
+        [FromHeader(Name = "X-Purchase-Token")] string token, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var result = await mediator.SendCommandAsync<RegisterPaidAdministratorCommand, Result<User>>(
             new(resource.PurchaseId, token, resource.Password, resource.FullName,

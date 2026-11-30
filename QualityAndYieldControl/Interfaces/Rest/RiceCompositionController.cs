@@ -20,7 +20,8 @@ public class RiceCompositionController(IQualityQueryService queryService, Proble
     [ProducesResponseType<RiceCompositionResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetRiceComposition([FromQuery] long batchId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetRiceComposition([FromQuery] long batchId, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var result = await queryService.Handle(new GetRiceCompositionQuery(batchId), cancellationToken);
         return result.Match(
