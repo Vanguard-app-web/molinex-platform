@@ -1,6 +1,6 @@
 services:
   api:
-    image: molinex-backend-appweb:1.0.0
+    image: molinex-backend-appweb:2.0.0
     build:
       context: .
       dockerfile: Dockerfile
