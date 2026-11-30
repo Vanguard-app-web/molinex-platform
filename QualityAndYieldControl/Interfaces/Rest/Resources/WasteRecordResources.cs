@@ -1,9 +1,6 @@
-using System.Text.Json.Serialization;
-
 namespace Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources;
 
 public record CreateWasteRecordResource(
-    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     long ProductionRecordId,
     decimal QuantityValue,
     string QuantityUnit,
@@ -12,8 +9,8 @@ public record CreateWasteRecordResource(
     DateTime RecordedAt);
 
 public record WasteRecordResource(
-    string Id,
-    string ProductionRecordId,
+    long Id,
+    long ProductionRecordId,
     decimal QuantityValue,
     string QuantityUnit,
     decimal? BaseWeightValue,

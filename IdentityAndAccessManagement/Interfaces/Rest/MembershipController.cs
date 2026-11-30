@@ -27,7 +27,7 @@ public class MembershipController(IMediator mediator, IUserQueryService users, F
         var result = await mediator.SendCommandAsync<SignInCommand, Result<AuthenticatedUser>>(
             new SignInCommand(resource.Email, resource.Password), cancellationToken);
         return result.Match<IActionResult>(authenticated => Ok(new SessionResource(
-                authenticated.User.Id.Value.ToString(), authenticated.Token, authenticated.User.Email.Address,
+                authenticated.User.Id.Value, authenticated.Token, authenticated.User.Email.Address,
                 authenticated.User.Role, RolePermissions.For(authenticated.User.Role), authenticated.User.MillId)),
             error => errors.ToActionResult(this, error));
     }

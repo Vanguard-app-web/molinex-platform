@@ -22,17 +22,17 @@ public static class RecordMaintenanceCommandFromResourceAssembler
 public static class MachineResourceFromEntityAssembler
 {
     public static MachineResource ToResourceFromEntity(Machine entity) =>
-        new(entity.Id.ToString(), entity.Code.Value, entity.Name.Value, entity.Model.Value, entity.Status.ToCode(),
+        new(entity.Id.Value, entity.Code.Value, entity.Name.Value, entity.Model.Value, entity.Status.ToCode(),
             entity.StatusChangedAt);
 
     public static MachineStatusResource ToStatusResourceFromEntity(Machine entity) =>
-        new(entity.Id.ToString(), entity.Status.ToCode(), entity.StatusChangedAt, false);
+        new(entity.Id.Value, entity.Status.ToCode(), entity.StatusChangedAt, false);
 }
 
 public static class MaintenanceRecordResourceFromEntityAssembler
 {
     public static MaintenanceRecordResource ToResourceFromEntity(MaintenanceRecord entity) =>
-        new(entity.Id.ToString(), entity.MachineId.ToString(), entity.Type.ToCode(), entity.PerformedAt,
+        new(entity.Id.Value, entity.MachineId.Value, entity.Type.ToCode(), entity.PerformedAt,
             entity.Description.Value, entity.Responsible.PrincipalId, entity.Responsible.DisplayName,
             entity.AnomalyReference?.AnomalyId, entity.CorrectiveDetails?.Failure, entity.CorrectiveDetails?.Cause,
             entity.CorrectiveDetails?.ActionTaken, entity.CorrectiveDetails?.DowntimeMinutes);
