@@ -56,6 +56,14 @@ public sealed class StripeSandboxCheckout(
 
     public async Task<DateTime> SubscriptionEnd(string subscriptionId, CancellationToken cancellationToken)
     {
+        var subscription = await SubscriptionStatus(subscriptionId, cancellationToken);
+        return subscription.CurrentPeriodEnd
+               ?? throw new InvalidOperationException("Stripe sandbox returned no subscription period.");
+    }
+
+    public async Task<SubscriptionSnapshot> SubscriptionStatus(string subscriptionId,
+        CancellationToken cancellationToken)
+    {
         using var request = CreateRequest(HttpMethod.Get,
             $"subscriptions/{Uri.EscapeDataString(subscriptionId)}");
         using var response = await client.SendAsync(request, cancellationToken);
@@ -65,12 +73,14 @@ public sealed class StripeSandboxCheckout(
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         var root = document.RootElement;
         RequireTestMode(root);
+        var id = RequiredString(root, "id");
+        var status = RequiredString(root, "status");
         var seconds = TryReadInt64(root, "current_period_end")
-                      ?? ReadNestedPeriodEnd(root)
-                      ?? throw new InvalidOperationException("Stripe sandbox returned no subscription period.");
+                      ?? ReadNestedPeriodEnd(root);
+        if (!seconds.HasValue) return new SubscriptionSnapshot(id, status, null);
         try
         {
-            return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime;
+            return new SubscriptionSnapshot(id, status, DateTimeOffset.FromUnixTimeSeconds(seconds.Value).UtcDateTime);
         }
         catch (ArgumentOutOfRangeException exception)
         {
