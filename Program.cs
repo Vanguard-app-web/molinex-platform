@@ -2,6 +2,7 @@ using Cortex.Mediator;
 using Cortex.Mediator.Commands;
 using Cortex.Mediator.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Molinex.Platform.AssetAndMaintenanceManagement.Application.CommandServices;
@@ -99,6 +100,13 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddLocalization();
 builder.Services.AddSingleton<ProblemDetailsFactory>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Azure App Service terminates TLS before forwarding traffic to this container.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"];
@@ -110,6 +118,7 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
     options.AddOperationTransformer<ApiResponsesTransformer>();
+    options.AddOperationTransformer<PublicEndpointSecurityTransformer>();
 });
 
 // Persistence: MySQL through EF Core. The connection string comes from the environment or user secrets.
@@ -228,6 +237,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseRequestLocalization(new RequestLocalizationOptions()
     .SetDefaultCulture("en")
