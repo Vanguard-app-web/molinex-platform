@@ -3,8 +3,10 @@ using System.ComponentModel.DataAnnotations;
 namespace Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources;
 
 public sealed record PlanResource(
-    string Id, string Name, string PriceLabel, decimal Amount, string Currency,
-    string BillingPeriod, string[] Features);
+    string Id, string Name, string Description, string PriceLabel, decimal Amount, string Currency,
+    string BillingPeriod, string[] Features, PlanFeatureResource[] FeatureAvailability);
+
+public sealed record PlanFeatureResource(string Code, string Label, bool Included);
 
 public sealed record ValuePropositionResource(string Headline, string[] Benefits);
 

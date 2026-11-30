@@ -38,7 +38,9 @@ using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Transform;
 using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources;
 using Molinex.Platform.CommercialEngagement.Interfaces.Rest;
 using Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources;
+using Molinex.Platform.CommercialEngagement.Interfaces.Rest.Transform;
 using Molinex.Platform.CommercialEngagement.Interfaces.Acl;
+using Molinex.Platform.Shared.Infrastructure.Persistence.EntityFrameworkCore.Configuration;
 using Factory = Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails.ProblemDetailsFactory;
 
 var passed = 0;
@@ -99,6 +101,12 @@ Check("purchase state codes round trip and reject unknown states", () => {
 Check("catalog defines three server controlled plans", () => {
     Require(PlanDefinition.Catalog.Length == 3 && PlanDefinition.Find("BASIC")!.Amount == 99m);
     Require(PlanDefinition.Catalog.All(p => p.Currency == "PEN" && p.Amount > 0) && PlanDefinition.Find("UNKNOWN") == null);
+    Require(PlanDefinition.Catalog.All(p => !string.IsNullOrWhiteSpace(p.Description) && p.FeatureAvailability.Length == 9));
+    Require(PlanDefinition.Find("BASIC")!.FeatureAvailability.Count(feature => feature.Included) == 3);
+    Require(PlanDefinition.Find("PROFESSIONAL")!.FeatureAvailability.Count(feature => feature.Included) == 6);
+    Require(PlanDefinition.Find("ENTERPRISE")!.FeatureAvailability.All(feature => feature.Included));
+    var resource = CommercialResourceAssembler.ToResource(PlanDefinition.Find("BASIC")!);
+    Require(resource.Description.Length > 20 && resource.FeatureAvailability.Any(feature => !feature.Included));
 });
 await CheckAsync("invalid plan does not create checkout or purchase", async () => {
     var repo = new MemoryPurchases(); var checkout = new TestCheckout();
@@ -158,12 +166,14 @@ await CheckAsync("subscription grants plan features only for an active matching 
 await CheckAsync("paid registration uses verified purchase email hashes password and claims one mill", async () => {
     var repo = new MemoryPurchases(); var purchase = Purchase(); purchase.AttachCheckout("checkout", "https://example.test"); purchase.ConfirmPayment("checkout", "subscription", DateTime.UtcNow.AddDays(10)); repo.Items.Add(purchase);
     var users = new MemoryUsers(); var mills = new MemoryMills();
-    var service = new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing());
+    var currentMill = new CurrentMillContext();
+    var service = new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing(), currentMill);
     var command = new RegisterPaidAdministratorCommand(purchase.Id, "synthetic-private-recovery-token", "Example-pass-123", "Owner", "Mill", "Lambayeque");
     var result = await service.Handle(command, default);
     Require(result.IsSuccess && users.Users.Count == 1 && mills.Items.Count == 1);
     var user = users.Users.Single(); Require(user.Email.Address == purchase.Email && user.Role == User.AdministratorRole && user.PasswordHash == "test-hash");
     Require(user.MillId == mills.Items[0].Id && purchase.MillId == user.MillId && purchase.State == PurchaseState.Active);
+    Require(currentMill.MillId == user.MillId);
     Require((await service.Handle(command, default)).IsFailure && users.Users.Count == 1 && mills.Items.Count == 1);
 });
 await CheckAsync("pending wrong token and expired payment cannot create accounts or mills", async () => {
@@ -171,14 +181,14 @@ await CheckAsync("pending wrong token and expired payment cannot create accounts
         var repo = new MemoryPurchases(); var purchase = Purchase(); repo.Items.Add(purchase);
         if (scenario != "pending") { purchase.AttachCheckout("checkout", "https://example.test"); purchase.ConfirmPayment("checkout", "subscription", DateTime.UtcNow.AddDays(scenario == "expired" ? -1 : 10)); }
         var users = new MemoryUsers(); var mills = new MemoryMills();
-        var result = await new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing()).Handle(new RegisterPaidAdministratorCommand(purchase.Id, scenario == "wrong-token" ? "wrong" : "synthetic-private-recovery-token", "Example-pass-123", "Owner", "Mill", "Lambayeque"), default);
+        var result = await new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing(), new CurrentMillContext()).Handle(new RegisterPaidAdministratorCommand(purchase.Id, scenario == "wrong-token" ? "wrong" : "synthetic-private-recovery-token", "Example-pass-123", "Owner", "Mill", "Lambayeque"), default);
         Require(result.IsFailure && result.Error.Code == "PURCHASE_NOT_PAID" && users.Users.Count == 0 && mills.Items.Count == 0);
     }
 });
 await CheckAsync("duplicate administrator email cannot consume paid purchase or add a mill", async () => {
     var repo = new MemoryPurchases(); var purchase = Purchase(); purchase.AttachCheckout("checkout", "https://example.test"); purchase.ConfirmPayment("checkout", "subscription", DateTime.UtcNow.AddDays(10)); repo.Items.Add(purchase);
     var users = new MemoryUsers(); await users.AddAsync(User.RegisterAdministrator(new EmailAddress(purchase.Email), "existing-hash")); var mills = new MemoryMills();
-    var result = await new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing()).Handle(new RegisterPaidAdministratorCommand(purchase.Id, "synthetic-private-recovery-token", "Example-pass-123", "Owner", "Mill", "Lambayeque"), default);
+    var result = await new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing(), new CurrentMillContext()).Handle(new RegisterPaidAdministratorCommand(purchase.Id, "synthetic-private-recovery-token", "Example-pass-123", "Owner", "Mill", "Lambayeque"), default);
     Require(result.IsFailure && result.Error.Code == "DUPLICATE_EMAIL" && users.Users.Count == 1 && mills.Items.Count == 0 && purchase.State == PurchaseState.Paid);
 });
 await CheckAsync("purchase recovery endpoint hides purchase details without the private token", async () => {
