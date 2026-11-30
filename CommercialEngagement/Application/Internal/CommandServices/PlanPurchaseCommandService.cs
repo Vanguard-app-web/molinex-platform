@@ -6,14 +6,13 @@ using Molinex.Platform.CommercialEngagement.Domain.Model.ValueObjects;
 using Molinex.Platform.CommercialEngagement.Domain.Model.Aggregates;
 using Molinex.Platform.CommercialEngagement.Application.CommandServices;
 using Molinex.Platform.CommercialEngagement.Application.Internal.OutboundServices;
-using Molinex.Platform.IdentityAndAccessManagement.Domain.Repositories;
-using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.ValueObjects;
+using Molinex.Platform.CommercialEngagement.Application.OutboundServices;
 namespace Molinex.Platform.CommercialEngagement.Application.Internal.CommandServices;
-public class PlanPurchaseCommandService(IPlanPurchaseRepository purchases,ISubscriptionCheckout checkout,IUserRepository users):IPlanPurchaseCommandService,ICommandHandler<StartPlanPurchaseCommand,Result<StartedPurchase>>,ICommandHandler<ConfirmPlanPaymentCommand,Result<bool>>,ICommandHandler<UpdateSubscriptionBillingCommand,Result<bool>> {
+public class PlanPurchaseCommandService(IPlanPurchaseRepository purchases,ISubscriptionCheckout checkout,IAccountLookup accounts):IPlanPurchaseCommandService,ICommandHandler<StartPlanPurchaseCommand,Result<StartedPurchase>>,ICommandHandler<ConfirmPlanPaymentCommand,Result<bool>>,ICommandHandler<UpdateSubscriptionBillingCommand,Result<bool>> {
  public async Task<Result<StartedPurchase>> Handle(StartPlanPurchaseCommand c,CancellationToken t){
   if(PlanDefinition.Find(c.Plan)==null || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(c.Email))return Result<StartedPurchase>.Failure(Error.Validation("INVALID_PLAN","Choose a valid plan and email."));
   if(c.MillId.HasValue && await purchases.Active(c.MillId.Value,t)!=null)return Result<StartedPurchase>.Failure(Error.Conflict("ACTIVE_SUBSCRIPTION","This mill already has an active plan."));
-  if(!c.MillId.HasValue && await users.FindByEmailAsync(new EmailAddress(c.Email),t)!=null)return Result<StartedPurchase>.Failure(Error.Conflict("EXISTING_ACCOUNT","Sign in to buy a plan for your existing mill."));
+  if(!c.MillId.HasValue && await accounts.Exists(c.Email,t))return Result<StartedPurchase>.Failure(Error.Conflict("EXISTING_ACCOUNT","Sign in to buy a plan for your existing mill."));
   var token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));var purchase=new PlanPurchase(c.Email,c.Plan,token,c.MillId);
   var session=await checkout.Create(purchase.Id,purchase.Email,purchase.PlanCode,t);purchase.AttachCheckout(session.Id,session.Url);await purchases.Add(purchase,t);return Result<StartedPurchase>.Success(new(purchase.Id,token,session.Url));
  }

@@ -3,15 +3,15 @@ using Microsoft.AspNetCore.Mvc;
 using Cortex.Mediator;
 using System.ComponentModel.DataAnnotations;
 using Molinex.Platform.CommercialEngagement.Domain.Model.Commands;
-using Molinex.Platform.CommercialEngagement.Domain.Repositories;
+using Molinex.Platform.CommercialEngagement.Application.QueryServices;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates;
 using Factory=Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails.ProblemDetailsFactory;
 namespace Molinex.Platform.CommercialEngagement.Interfaces.Rest;
 public record StartPurchaseResource([Required,EmailAddress]string Email,[Required]string Plan);
 [ApiController,Route("api/v1/commercial/purchases"),Tags("Plan purchases")]
-public class PurchasesController(IMediator mediator,IPlanPurchaseRepository purchases,Factory errors):ControllerBase {
+public class PurchasesController(IMediator mediator,IPlanPurchaseQueryService purchases,Factory errors):ControllerBase {
  [HttpPost,ProducesResponseType<StartedPurchase>(201),ProducesResponseType<ProblemDetails>(400),ProducesResponseType<ProblemDetails>(409),ProducesResponseType<ProblemDetails>(503)]
  public async Task<IActionResult> Start(StartPurchaseResource r,CancellationToken t){var user=HttpContext.Items["User"] as Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates.User;if(user!=null&&user.Role!="ADMINISTRATOR")return errors.ToActionResult(this,Error.Forbidden("FORBIDDEN","Only administrators buy plans."));try{var result=await mediator.SendCommandAsync<StartPlanPurchaseCommand,Result<StartedPurchase>>(new(user?.Email.Address??r.Email,r.Plan,user?.MillId),t);return result.Match<IActionResult>(v=>StatusCode(201,v),e=>errors.ToActionResult(this,e));}catch(InvalidOperationException){return StatusCode(503,new ProblemDetails{Status=503,Title="Stripe sandbox is not configured or unavailable."});}}
  [HttpGet("{id:guid}"),ProducesResponseType(200),ProducesResponseType<ProblemDetails>(404)]
- public async Task<IActionResult> Status(Guid id,[FromHeader(Name="X-Purchase-Token")]string token,CancellationToken t){var p=await purchases.Find(id,t);if(p==null||!p.Owns(token))return NotFound();return Ok(new{p.Id,p.Email,p.PlanCode,state=p.State.ToCode(),p.ActiveUntil,p.CheckoutUrl});}
+ public async Task<IActionResult> Status(Guid id,[FromHeader(Name="X-Purchase-Token")]string token,CancellationToken t){var p=await purchases.FindRecoverable(id,token,t);if(p==null)return NotFound();return Ok(new{p.Id,p.Email,p.PlanCode,state=p.State.ToCode(),p.ActiveUntil,p.CheckoutUrl});}
 }
