@@ -15,6 +15,9 @@ public class UserRepository(AppDbContext context) : BaseRepository<User>(context
             cancellationToken);
     }
 
+    public async Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken = default) =>
+        await Context.Set<User>().OrderBy(user => user.Id).ToListAsync(cancellationToken);
+
     public async Task<bool> AnyAsync(CancellationToken cancellationToken = default)
     {
         return await Context.Set<User>().AsNoTracking().AnyAsync(cancellationToken);

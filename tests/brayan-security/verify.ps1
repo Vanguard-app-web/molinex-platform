@@ -18,10 +18,15 @@ $project = @"
 $checks = @'
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.ValueObjects;
+using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Commands;
+using Molinex.Platform.IdentityAndAccessManagement.Domain.Repositories;
+using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.CommandServices;
+using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.OutboundServices;
 
 var passed = 0;
 void Check(string name, Action action) { action(); passed++; Console.WriteLine($"PASS {name}"); }
 void Require(bool condition) { if (!condition) throw new Exception("Regression assertion failed."); }
+async Task CheckAsync(string name, Func<Task> action) { await action(); passed++; Console.WriteLine($"PASS {name}"); }
 User Member(string role = "ADMINISTRATOR") => User.Register(new EmailAddress("security@example.test"), "already-hashed-value", " Test Member ", role, 7);
 
 Check("roles expose distinct administrator operator and technician permissions", () => {
@@ -58,7 +63,55 @@ Check("mill requires a valid identity name and location", () => {
     var mill = new RiceMill(7, " Demo mill ", " Lambayeque "); Require(mill.Name == "Demo mill" && mill.Location == "Lambayeque");
     var rejected = false; try { new RiceMill(0, "Mill", "Place"); } catch { rejected = true; } Require(rejected);
 });
-Console.WriteLine($"RESULT {passed} passed; 0 failed. Domain checks; no database, HTTP or payment performed.");
+await CheckAsync("last administrator cannot be demoted", async () => {
+    var repo = new MemoryUsers(); await repo.AddAsync(Member());
+    var result = await new MembershipCommandService(repo, new TestHashing()).Handle(new AssignMemberRoleCommand(1, "PRODUCTION_OPERATOR"), default);
+    Require(result.IsFailure && result.Error.Code == "LAST_ADMINISTRATOR" && repo.Users[0].Role == "ADMINISTRATOR");
+});
+await CheckAsync("another mill administrator does not permit demoting the last local administrator", async () => {
+    var repo = new MemoryUsers(); await repo.AddAsync(Member());
+    await repo.AddAsync(User.Register(new EmailAddress("other@example.test"), "hash", "Other", "ADMINISTRATOR", 8));
+    var result = await new MembershipCommandService(repo, new TestHashing()).Handle(new AssignMemberRoleCommand(1, "MAINTENANCE_TECHNICIAN"), default);
+    Require(result.IsFailure && repo.Users[0].TokenVersion == 0);
+});
+await CheckAsync("role changes are allowed when another administrator remains in the same mill", async () => {
+    var repo = new MemoryUsers(); await repo.AddAsync(Member());
+    await repo.AddAsync(User.Register(new EmailAddress("second@example.test"), "hash", "Second", "ADMINISTRATOR", 7));
+    var result = await new MembershipCommandService(repo, new TestHashing()).Handle(new AssignMemberRoleCommand(1, "MAINTENANCE_TECHNICIAN"), default);
+    Require(result.IsSuccess && repo.Users[0].TokenVersion == 1);
+});
+await CheckAsync("member registration hashes password and preserves the specified mill", async () => {
+    var repo = new MemoryUsers();
+    var result = await new MembershipCommandService(repo, new TestHashing()).Handle(new RegisterMemberCommand("member@example.test", "Example-pass-123", "Member", "PRODUCTION_OPERATOR", 7), default);
+    Require(result.IsSuccess && repo.Users.Single().PasswordHash == "test-hash" && repo.Users[0].MillId == 7);
+});
+await CheckAsync("duplicate member email is rejected without creating another account", async () => {
+    var repo = new MemoryUsers(); await repo.AddAsync(Member());
+    var result = await new MembershipCommandService(repo, new TestHashing()).Handle(new RegisterMemberCommand("security@example.test", "Example-pass-123", "Member", "PRODUCTION_OPERATOR", 7), default);
+    Require(result.IsFailure && result.Error.Code == "DUPLICATE_EMAIL" && repo.Users.Count == 1);
+});
+await CheckAsync("updating a missing member returns not found", async () => {
+    var result = await new MembershipCommandService(new MemoryUsers(), new TestHashing()).Handle(new UpdateMemberCommand(99, "Member", "", ""), default);
+    Require(result.IsFailure && result.Error.Code == "USER_NOT_FOUND");
+});
+Console.WriteLine($"RESULT {passed} passed; 0 failed. Domain and application checks with in-memory repositories; no database, HTTP or payment performed.");
+
+sealed class TestHashing : IHashingService {
+    public string HashPassword(string password) => "test-hash";
+    public bool VerifyPassword(string password, string hash) => hash == "test-hash";
+}
+sealed class MemoryUsers : IUserRepository {
+    public List<User> Users { get; } = [];
+    public Task AddAsync(User user, CancellationToken token = default) {
+        typeof(User).GetProperty(nameof(User.Id))!.SetValue(user, new UserId(Users.Count + 1)); Users.Add(user); return Task.CompletedTask;
+    }
+    public Task<User?> FindByIdAsync(long id, CancellationToken token = default) => Task.FromResult(Users.FirstOrDefault(u => u.Id.Value == id));
+    public Task<User?> FindByIdAsNoTrackingAsync(long id, CancellationToken token = default) => FindByIdAsync(id, token);
+    public Task<bool> ExistsByIdAsync(long id, CancellationToken token = default) => Task.FromResult(Users.Any(u => u.Id.Value == id));
+    public Task<User?> FindByEmailAsync(EmailAddress email, CancellationToken token = default) => Task.FromResult(Users.FirstOrDefault(u => u.Email == email));
+    public Task<bool> AnyAsync(CancellationToken token = default) => Task.FromResult(Users.Count > 0);
+    public Task<IReadOnlyList<User>> ListAsync(CancellationToken token = default) => Task.FromResult<IReadOnlyList<User>>(Users.ToArray());
+}
 '@
 [IO.File]::WriteAllText((Join-Path $WorkDirectory 'Program.cs'), $checks)
 Write-Host "Preserved test workspace: $WorkDirectory"
