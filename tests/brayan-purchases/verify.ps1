@@ -24,6 +24,19 @@ using Molinex.Platform.IdentityAndAccessManagement.Domain.Repositories;
 using Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Commands;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.CommandServices;
 using Molinex.Platform.IdentityAndAccessManagement.Application.Internal.OutboundServices;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Molinex.Platform.IdentityAndAccessManagement.Infrastructure.Pipeline.Middleware.Attributes;
+using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest;
+using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Transform;
+using Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources;
+using Molinex.Platform.CommercialEngagement.Interfaces.Rest;
+using Molinex.Platform.CommercialEngagement.Interfaces.Acl;
+using Factory = Molinex.Platform.Shared.Interfaces.Rest.ProblemDetails.ProblemDetailsFactory;
 
 var passed = 0;
 void Require(bool ok) { if (!ok) throw new Exception("Assertion failed."); }
@@ -31,6 +44,20 @@ void Check(string name, Action action) { action(); passed++; Console.WriteLine($
 async Task CheckAsync(string name, Func<Task> action) { await action(); passed++; Console.WriteLine($"PASS {name}"); }
 void Rejected(Action action) { var rejected = false; try { action(); } catch (InvalidOperationException) { rejected = true; } Require(rejected); }
 PlanPurchase Purchase(long? mill = null) => new(" Buyer@Example.Test ", "BASIC", "synthetic-private-recovery-token", mill);
+IServiceProvider Services(MemoryPurchases repo) => new ServiceCollection().AddLogging().AddLocalization()
+    .AddSingleton<Factory>().AddSingleton<ISubscriptionAccessFacade>(new SubscriptionAccessFacade(repo)).BuildServiceProvider();
+MemoryPurchases ActivePlan(string plan = "ENTERPRISE") {
+    var repo = new MemoryPurchases(); var purchase = new PlanPurchase("buyer@example.test", plan, "secret", 7);
+    purchase.AttachCheckout("checkout", "https://example.test"); purchase.ConfirmPayment("checkout", "subscription", DateTime.UtcNow.AddDays(10)); repo.Items.Add(purchase); return repo;
+}
+User Role(string role) => User.Register(new EmailAddress("member@example.test"), "hash", "Member", role, 7);
+async Task<AuthorizationFilterContext> Authorize(string path, string method, User? user, MemoryPurchases repo) {
+    var http = new DefaultHttpContext { RequestServices = Services(repo) }; http.Request.Path = path; http.Request.Method = method;
+    if (user != null) http.Items[AuthorizeAttribute.UserItemKey] = user;
+    var context = new AuthorizationFilterContext(new ActionContext(http, new RouteData(), new ActionDescriptor()), new List<IFilterMetadata>());
+    await new AuthorizeAttribute().OnAuthorizationAsync(context); return context;
+}
+int? Status(AuthorizationFilterContext context) => (context.Result as ObjectResult)?.StatusCode;
 
 Check("purchase stores only a recovery hash", () => {
     var purchase = Purchase();
@@ -151,7 +178,71 @@ await CheckAsync("duplicate administrator email cannot consume paid purchase or 
     var result = await new PaidAdministratorCommandService(new PaidPurchaseService(new PaidPurchaseFacade(repo)), users, mills, new TestHashing()).Handle(new RegisterPaidAdministratorCommand(purchase.Id, "synthetic-private-recovery-token", "Example-pass-123", "Owner", "Mill", "Lambayeque"), default);
     Require(result.IsFailure && result.Error.Code == "DUPLICATE_EMAIL" && users.Users.Count == 1 && mills.Items.Count == 0 && purchase.State == PurchaseState.Paid);
 });
-Console.WriteLine($"RESULT {passed} passed; 0 failed. In-memory domain and application checks with simulated checkout and payment fixtures; no database, HTTP, Stripe or payment performed.");
+await CheckAsync("purchase recovery endpoint hides purchase details without the private token", async () => {
+    var repo = new MemoryPurchases(); var purchase = Purchase(); repo.Items.Add(purchase); var provider = Services(repo);
+    var controller = new PurchasesController(null!, repo, provider.GetRequiredService<Factory>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = provider } } };
+    Require(await controller.Status(purchase.Id, "wrong", default) is NotFoundResult);
+    Require(await controller.Status(Guid.NewGuid(), "synthetic-private-recovery-token", default) is NotFoundResult);
+    var result = await controller.Status(purchase.Id, "synthetic-private-recovery-token", default) as OkObjectResult;
+    Require(result != null); var json = System.Text.Json.JsonSerializer.Serialize(result!.Value);
+    Require(json.Contains("PENDING_PAYMENT") && !json.Contains(purchase.TokenHash) && !json.Contains("synthetic-private-recovery-token"));
+});
+Check("member response excludes password hash and session version", () => {
+    var json = System.Text.Json.JsonSerializer.Serialize(MemberAssembler.ToResource(Role("ADMINISTRATOR")));
+    Require(!json.Contains("PasswordHash") && !json.Contains("TokenVersion") && json.Contains("Permissions") && json.Contains("MillId"));
+});
+await CheckAsync("authorization rejects anonymous requests and sets bearer challenge", async () => {
+    var result = await Authorize("/api/v1/production-batches", "GET", null, ActivePlan());
+    Require(Status(result) == 401 && result.HttpContext.Response.Headers.WWWAuthenticate == "Bearer");
+});
+await CheckAsync("reports require both administrator role and a plan including reports", async () => {
+    Require(Status(await Authorize("/api/v1/reports/summary", "GET", Role("PRODUCTION_OPERATOR"), ActivePlan())) == 403);
+    Require(Status(await Authorize("/api/v1/reports/summary", "GET", Role("ADMINISTRATOR"), ActivePlan("BASIC"))) == 403);
+    Require((await Authorize("/api/v1/reports/summary", "GET", Role("ADMINISTRATOR"), ActivePlan())).Result == null);
+});
+await CheckAsync("production and asset writes respect distinct member roles", async () => {
+    Require((await Authorize("/api/v1/production-batches", "POST", Role("PRODUCTION_OPERATOR"), ActivePlan("BASIC"))).Result == null);
+    Require(Status(await Authorize("/api/v1/production-batches", "POST", Role("MAINTENANCE_TECHNICIAN"), ActivePlan())) == 403);
+    Require((await Authorize("/api/v1/machines", "POST", Role("MAINTENANCE_TECHNICIAN"), ActivePlan())).Result == null);
+    Require(Status(await Authorize("/api/v1/machines", "POST", Role("PRODUCTION_OPERATOR"), ActivePlan())) == 403);
+});
+await CheckAsync("operator cannot write operational readings and inactive plan cannot access production", async () => {
+    Require(Status(await Authorize("/api/v1/operational-readings", "POST", Role("PRODUCTION_OPERATOR"), ActivePlan())) == 403);
+    Require(Status(await Authorize("/api/v1/production-batches", "GET", Role("ADMINISTRATOR"), new MemoryPurchases())) == 403);
+});
+await CheckAsync("subscription endpoint reads only authenticated member mill", async () => {
+    var repo = ActivePlan(); var user = Role("ADMINISTRATOR");
+    var controller = new SubscriptionController(new SubscriptionAccessFacade(repo)) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+    controller.HttpContext.Items["User"] = user;
+    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionAccess { State: "ACTIVE" });
+    controller.HttpContext.Items["User"] = User.Register(new EmailAddress("other@example.test"), "hash", "Other", "ADMINISTRATOR", 8);
+    Require((await controller.Get(default) as OkObjectResult)?.Value is SubscriptionAccess { State: "INACTIVE" });
+});
+await CheckAsync("membership endpoints hide other mills and reject non administrator management", async () => {
+    var users = new MemoryUsers(); var current = Role("ADMINISTRATOR"); await users.AddAsync(current);
+    await users.AddAsync(User.Register(new EmailAddress("other@example.test"), "hash", "Other", "ADMINISTRATOR", 8));
+    var provider = Services(new MemoryPurchases());
+    var controller = new MembershipController(null!, users, provider.GetRequiredService<Factory>()) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = provider } } };
+    controller.HttpContext.Items["User"] = current;
+    var members = (await controller.List(default) as OkObjectResult)?.Value as IEnumerable<MemberResource>;
+    Require(members != null && members.Count() == 1 && members.Single().MillId == 7);
+    Require(await controller.Update(2, new UpdateProfileResource("Changed"), default) is NotFoundResult);
+    Require(await controller.Assign(2, new AssignRoleResource("PRODUCTION_OPERATOR"), default) is NotFoundResult);
+    controller.HttpContext.Items["User"] = Role("PRODUCTION_OPERATOR");
+    Require((await controller.List(default) as ObjectResult)?.StatusCode == 403);
+});
+Check("paid registration request validates password and required identity fields", () => {
+    var issues = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+    var resource = new PaidRegistrationResource(Guid.NewGuid(), "short", "", "", "");
+    // MVC validates positional records using constructor parameter metadata.
+    var parameters = typeof(PaidRegistrationResource).GetConstructors().Single().GetParameters();
+    foreach (var name in new[] { "Password", "FullName", "MillName", "MillLocation" }) {
+        var attributes = parameters.Single(p => p.Name == name).GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.ValidationAttribute), true).Cast<System.ComponentModel.DataAnnotations.ValidationAttribute>();
+        var value = typeof(PaidRegistrationResource).GetProperty(name)!.GetValue(resource);
+        Require(!System.ComponentModel.DataAnnotations.Validator.TryValidateValue(value, new System.ComponentModel.DataAnnotations.ValidationContext(resource), issues, attributes));
+    }
+});
+Console.WriteLine($"RESULT {passed} passed; 0 failed. In-memory checks and direct controller/filter calls with simulated checkout and payment fixtures; no database, HTTP server, Stripe or payment performed.");
 
 sealed class MemoryMills : IRiceMillRepository {
     public List<RiceMill> Items { get; } = [];
