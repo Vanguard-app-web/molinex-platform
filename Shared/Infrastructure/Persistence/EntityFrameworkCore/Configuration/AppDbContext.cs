@@ -84,18 +84,26 @@ public class AppDbContext(
 
         foreach (var entry in entries)
         {
+            var mill = entry.Property("MillId");
+
+            // Purchases exist before a mill is registered. A nullable, still-unassigned
+            // MillId is therefore a valid global onboarding record, not a tenant write.
+            if (mill.Metadata.IsNullable && mill.CurrentValue is null)
+                continue;
+
             if (CurrentMillId <= 0)
                 throw new InvalidOperationException("Mill-scoped writes require an authenticated or trusted mill context.");
 
-            var mill = entry.Property("MillId");
             if (entry.State == EntityState.Added)
             {
                 mill.CurrentValue = CurrentMillId;
                 continue;
             }
 
-            if (Convert.ToInt64(mill.OriginalValue) != CurrentMillId ||
-                Convert.ToInt64(mill.CurrentValue) != CurrentMillId)
+            long? originalMillId = mill.OriginalValue is null ? null : Convert.ToInt64(mill.OriginalValue);
+            var currentMillId = Convert.ToInt64(mill.CurrentValue);
+            if ((originalMillId.HasValue && originalMillId.Value != CurrentMillId) ||
+                currentMillId != CurrentMillId)
                 throw new InvalidOperationException("Cross-mill writes are not allowed.");
         }
     }

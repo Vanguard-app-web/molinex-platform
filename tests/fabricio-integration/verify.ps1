@@ -124,6 +124,16 @@ await CheckAsync("mill-scoped writes are rejected without an authenticated mill"
     await RejectsAsync(() => context.SaveChangesAsync());
 });
 
+Check("pre-tenant purchases do not require a mill context", () => {
+    var options = new DbContextOptionsBuilder<AppDbContext>()
+        .UseMySQL("server=127.0.0.1;database=not_opened;user=none;password=none").Options;
+    using var context = new AppDbContext(options);
+    context.Add(new PlanPurchase("buyer@example.test", "BASIC", "recovery-token", null));
+    var enforce = typeof(AppDbContext).GetMethod("EnforceMillIsolation",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+    enforce.Invoke(context, null);
+});
+
 Check("REST resources expose persisted identifiers as Int64", () => {
     var numericIdentifiers = new (Type Resource, string Property)[] {
         (typeof(Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources.MemberResource), "Id"),
