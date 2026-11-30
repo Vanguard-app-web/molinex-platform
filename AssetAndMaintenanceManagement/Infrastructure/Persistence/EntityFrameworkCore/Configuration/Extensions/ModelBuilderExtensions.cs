@@ -19,7 +19,8 @@ public static class ModelBuilderExtensions
             machine.Property(m => m.Code)
                 .HasConversion(code => code.Value, value => new MachineCode(value))
                 .HasMaxLength(MachineCode.MaxLength).IsRequired();
-            machine.HasIndex(m => m.Code).IsUnique();
+            machine.Property<long>("MillId").HasDefaultValue(1L).IsRequired();
+            machine.HasIndex("MillId", nameof(Machine.Code)).IsUnique();
             machine.Property(m => m.Name)
                 .HasConversion(name => name.Value, value => new MachineName(value))
                 .HasMaxLength(MachineName.MaxLength).IsRequired();

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Molinex.Platform.OperationalIntelligence.Application.OutboundServices;
 using Molinex.Platform.OperationalIntelligence.Domain.Model.Aggregates;
+using Molinex.Platform.Shared.Application.Context;
 using Molinex.Platform.Shared.Infrastructure.Persistence.EntityFrameworkCore.Configuration;
 
 namespace Molinex.Platform.OperationalIntelligence.Infrastructure.Notifications;
@@ -29,6 +30,7 @@ public class AlertNotificationWorker(IServiceScopeFactory scopes, ILogger<AlertN
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var currentMill = scope.ServiceProvider.GetRequiredService<ICurrentMillContextAccessor>();
         var adapter = scope.ServiceProvider.GetRequiredService<IOperationalNotificationAdapter>();
         if (db.Model.FindEntityType(typeof(OperationalAlert))?.FindProperty("MillId") is null)
             throw new InvalidOperationException("Configure shared tenant mappings before starting alert delivery.");
@@ -41,6 +43,7 @@ public class AlertNotificationWorker(IServiceScopeFactory scopes, ILogger<AlertN
             var millId = db.Entry(alert).Property<long>("MillId").CurrentValue;
             if (millId <= 0) continue;
             if (!await adapter.Send(alert.Id, millId, alert.Message, cancellationToken)) continue;
+            currentMill.Set(millId);
             alert.Delivered();
             await db.SaveChangesAsync(cancellationToken);
         }
