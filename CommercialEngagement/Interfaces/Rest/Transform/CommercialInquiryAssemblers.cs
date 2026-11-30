@@ -13,6 +13,6 @@ public static class SubmitCommercialInquiryCommandFromResourceAssembler
 public static class CommercialInquiryResourceFromEntityAssembler
 {
     public static CommercialInquiryResource ToResourceFromEntity(CommercialInquiry entity) =>
-        new(entity.Id.ToString(), entity.FullName, entity.CompanyName, entity.Email.Address, entity.Message,
+        new(entity.Id.Value, entity.FullName, entity.CompanyName, entity.Email.Address, entity.Message,
             entity.SubmittedAt);
 }

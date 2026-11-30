@@ -8,7 +8,7 @@ public record CreateRawMaterialReceptionResource(
     string Unit);
 
 public record RawMaterialReceptionResource(
-    string Id,
+    long Id,
     DateTime ReceivedAt,
     string Supplier,
     string Origin,

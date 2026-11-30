@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using System.Text.Json.Serialization;
 using Molinex.Platform.AssetAndMaintenanceManagement.Application.CommandServices;
 using Molinex.Platform.AssetAndMaintenanceManagement.Application.Internal.CommandServices;
 using Molinex.Platform.AssetAndMaintenanceManagement.Application.Internal.QueryServices;
@@ -89,6 +90,7 @@ var builder = WebApplication.CreateBuilder(args);
 // ASP.NET Core: kebab-case routes, Problem Details for invalid input and unexpected failures.
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 builder.Services.AddControllers(options => options.Conventions.Add(new KebabCaseRouteNamingConvention()))
+    .AddJsonOptions(options => options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict)
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
@@ -117,6 +119,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddSchemaTransformer<Int64SchemaTransformer>();
     options.AddOperationTransformer<ApiResponsesTransformer>();
     options.AddOperationTransformer<PublicEndpointSecurityTransformer>();
 });

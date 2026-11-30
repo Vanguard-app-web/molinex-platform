@@ -16,6 +16,8 @@ $checks = @'
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -120,6 +122,45 @@ await CheckAsync("mill-scoped writes are rejected without an authenticated mill"
     await using var context = new AppDbContext(options);
     context.Add(new Machine(new RegisterMachineCommand("M-101", "Selector", "MX", "OPERATIONAL", now.UtcDateTime)));
     await RejectsAsync(() => context.SaveChangesAsync());
+});
+
+Check("REST resources expose persisted identifiers as Int64", () => {
+    var numericIdentifiers = new (Type Resource, string Property)[] {
+        (typeof(Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources.MemberResource), "Id"),
+        (typeof(Molinex.Platform.IdentityAndAccessManagement.Interfaces.Rest.Resources.SessionResource), "UserId"),
+        (typeof(Molinex.Platform.ProductionManagement.Interfaces.Rest.Resources.RawMaterialReceptionResource), "Id"),
+        (typeof(Molinex.Platform.ProductionManagement.Interfaces.Rest.Resources.ProductionBatchResource), "ReceptionId"),
+        (typeof(Molinex.Platform.ProductionManagement.Interfaces.Rest.Resources.ProductionRecordResource), "BatchId"),
+        (typeof(Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources.QualityAssessmentResource), "Id"),
+        (typeof(Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources.WasteRecordResource), "ProductionRecordId"),
+        (typeof(Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources.YieldIndicatorResource), "ProductionRecordId"),
+        (typeof(Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources.RiceCompositionResource), "BatchId"),
+        (typeof(Molinex.Platform.AssetAndMaintenanceManagement.Interfaces.Rest.Resources.MachineResource), "Id"),
+        (typeof(Molinex.Platform.AssetAndMaintenanceManagement.Interfaces.Rest.Resources.MaintenanceRecordResource), "MachineId"),
+        (typeof(Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources.CommercialInquiryResource), "Id")
+    };
+    Require(numericIdentifiers.All(identifier =>
+        identifier.Resource.GetProperty(identifier.Property)?.PropertyType == typeof(long)));
+    Require(typeof(Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources.PlanResource)
+        .GetProperty("Id")?.PropertyType == typeof(string));
+    Require(typeof(Molinex.Platform.CommercialEngagement.Interfaces.Rest.Resources.StartedPurchaseResource)
+        .GetProperty("Id")?.PropertyType == typeof(Guid));
+    var strictJson = new JsonSerializerOptions(JsonSerializerOptions.Web) {
+        NumberHandling = JsonNumberHandling.Strict
+    };
+    var serialized = JsonSerializer.Serialize(
+        new Molinex.Platform.ProductionManagement.Interfaces.Rest.Resources.ProductionBatchResource(
+            17, "LOT-17", 11, now.UtcDateTime), strictJson);
+    Require(serialized.Contains("\"id\":17") && serialized.Contains("\"receptionId\":11"));
+    var rejectedQuotedIdentifier = false;
+    try {
+        JsonSerializer.Deserialize<Molinex.Platform.ProductionManagement.Interfaces.Rest.Resources.CreateProductionBatchResource>(
+            "{\"code\":\"LOT-17\",\"receptionId\":\"11\",\"registeredAt\":\"2026-11-30T15:00:00Z\"}",
+            strictJson);
+    } catch (JsonException) {
+        rejectedQuotedIdentifier = true;
+    }
+    Require(rejectedQuotedIdentifier);
 });
 
 Console.WriteLine($"RESULT {passed} passed; 0 failed. Sandbox, lifecycle, webhook validation and tenant-guard checks; no real payment performed.");
