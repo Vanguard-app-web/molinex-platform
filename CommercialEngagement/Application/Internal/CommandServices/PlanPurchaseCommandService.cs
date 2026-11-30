@@ -8,13 +8,15 @@ using Molinex.Platform.CommercialEngagement.Domain.Model.Aggregates;
 using Molinex.Platform.CommercialEngagement.Domain.Model.Commands;
 using Molinex.Platform.CommercialEngagement.Domain.Model.ValueObjects;
 using Molinex.Platform.CommercialEngagement.Domain.Repositories;
+using Molinex.Platform.Shared.Application.Context;
 
 namespace Molinex.Platform.CommercialEngagement.Application.Internal.CommandServices;
 
 public class PlanPurchaseCommandService(
     IPlanPurchaseRepository purchases,
     ISubscriptionCheckout checkout,
-    IAccountLookup accounts) :
+    IAccountLookup accounts,
+    ICurrentMillContextAccessor? currentMill = null) :
     IPlanPurchaseCommandService,
     ICommandHandler<StartPlanPurchaseCommand, Result<StartedPurchase>>,
     ICommandHandler<ConfirmPlanPaymentCommand, Result<bool>>,
@@ -50,6 +52,7 @@ public class PlanPurchaseCommandService(
         var purchase = await purchases.ByCheckout(command.CheckoutId, cancellationToken);
         if (purchase is null)
             return Result<bool>.Failure(Error.NotFound("PURCHASE_NOT_FOUND", "Purchase not found."));
+        UsePurchaseMill(purchase);
         if (purchase.State is PurchaseState.Paid or PurchaseState.Active) return Result<bool>.Success(true);
 
         var end = await checkout.SubscriptionEnd(command.SubscriptionId, cancellationToken);
@@ -62,6 +65,7 @@ public class PlanPurchaseCommandService(
     {
         var purchase = await purchases.ByCheckout(command.CheckoutId, cancellationToken);
         if (purchase is null) return Result<bool>.Success(true);
+        UsePurchaseMill(purchase);
         purchase.FailCheckout(command.Reason == CheckoutFailureReason.Expired, command.OccurredAt);
         return Result<bool>.Success(true);
     }
@@ -71,6 +75,7 @@ public class PlanPurchaseCommandService(
     {
         var purchase = await purchases.BySubscription(command.SubscriptionId, cancellationToken);
         if (purchase is null) return Result<bool>.Success(true);
+        UsePurchaseMill(purchase);
 
         string status;
         DateTime? periodEnd;
@@ -88,5 +93,13 @@ public class PlanPurchaseCommandService(
 
         purchase.ReconcileSubscription(status, periodEnd, command.OccurredAt);
         return Result<bool>.Success(true);
+    }
+
+    private void UsePurchaseMill(PlanPurchase purchase)
+    {
+        if (!purchase.MillId.HasValue || currentMill is null) return;
+        if (currentMill.MillId.HasValue && currentMill.MillId.Value != purchase.MillId.Value)
+            throw new InvalidOperationException("The purchase belongs to another mill context.");
+        currentMill.Set(purchase.MillId.Value);
     }
 }
