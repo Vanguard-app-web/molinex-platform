@@ -216,6 +216,10 @@ namespace Molinex.Platform.Migrations
                         .HasColumnType("varchar(254)")
                         .HasColumnName("email");
 
+                    b.Property<DateTime?>("LastPaymentEventAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("last_payment_event_at");
+
                     b.Property<long?>("MillId")
                         .HasColumnType("bigint")
                         .HasColumnName("mill_id");

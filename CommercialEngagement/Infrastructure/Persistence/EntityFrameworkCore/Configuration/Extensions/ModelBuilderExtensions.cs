@@ -38,6 +38,7 @@ public static class ModelBuilderExtensions
             purchase.Property(p => p.CheckoutId).HasMaxLength(200);
             purchase.Property(p => p.CheckoutUrl).HasMaxLength(2048);
             purchase.Property(p => p.SubscriptionId).HasMaxLength(200);
+            purchase.Property(p => p.LastPaymentEventAt);
             purchase.HasIndex(p => p.CheckoutId).IsUnique();
             purchase.HasIndex(p => p.SubscriptionId);
             purchase.HasIndex(p => new { p.MillId, p.State });
