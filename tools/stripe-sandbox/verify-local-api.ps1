@@ -7,9 +7,10 @@ $base = $BaseUrl.TrimEnd('/')
 $health = Invoke-RestMethod -Method Get -Uri "$base/health"
 if ($health.status -ne 'ok') { throw 'The health endpoint did not return status=ok.' }
 
-$plans = @(Invoke-RestMethod -Method Get -Uri "$base/api/v1/commercial/plans" -Headers @{
+$plansResponse = Invoke-WebRequest -UseBasicParsing -Method Get -Uri "$base/api/v1/commercial/plans" -Headers @{
     'Accept-Language' = 'en'
-})
+}
+$plans = @($plansResponse.Content | ConvertFrom-Json)
 if ($plans.Count -ne 3) { throw "Expected three plans, received $($plans.Count)." }
 
 $openApi = Invoke-RestMethod -Method Get -Uri "$base/openapi/v1.json"
