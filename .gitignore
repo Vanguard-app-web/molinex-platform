@@ -4,3 +4,6 @@ obj/
 *.user
 .env
 secrets.json
+tools/stripe-sandbox/*.private.json
+tools/stripe-sandbox/*.private.env
+tools/stripe-sandbox/events/
