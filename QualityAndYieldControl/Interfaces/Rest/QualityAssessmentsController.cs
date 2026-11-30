@@ -29,7 +29,8 @@ public class QualityAssessmentsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateQualityAssessment([FromBody] CreateQualityAssessmentResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = RecordQualityAssessmentCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
@@ -45,7 +46,8 @@ public class QualityAssessmentsController(
     [ProducesResponseType<IEnumerable<QualityAssessmentResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetQualityAssessments([FromQuery] long? productionRecordId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var assessments = await queryService.Handle(new GetQualityAssessmentsQuery(productionRecordId),
             cancellationToken);
@@ -57,7 +59,8 @@ public class QualityAssessmentsController(
     [ProducesResponseType<QualityAssessmentResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetQualityAssessmentById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetQualityAssessmentById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var assessment = await queryService.Handle(new GetQualityAssessmentByIdQuery(id), cancellationToken);
         return assessment is null

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources;
 
 public record QualityMeasurementResource(
@@ -9,13 +7,12 @@ public record QualityMeasurementResource(
     decimal ExpectedMaximum);
 
 public record CreateQualityAssessmentResource(
-    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     long ProductionRecordId,
     List<QualityMeasurementResource> Measurements,
     DateTime AssessedAt);
 
 public record QualityAssessmentResource(
-    string Id,
-    string ProductionRecordId,
+    long Id,
+    long ProductionRecordId,
     IEnumerable<QualityMeasurementResource> Measurements,
     DateTime AssessedAt);

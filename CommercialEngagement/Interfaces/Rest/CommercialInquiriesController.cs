@@ -27,7 +27,8 @@ public class CommercialInquiriesController(
     [ProducesResponseType<CommercialInquiryResource>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateCommercialInquiry([FromBody] CreateCommercialInquiryResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = SubmitCommercialInquiryCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
@@ -44,7 +45,8 @@ public class CommercialInquiriesController(
     [ProducesResponseType<CommercialInquiryResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetCommercialInquiryById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetCommercialInquiryById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var inquiry = await queryService.Handle(new GetCommercialInquiryByIdQuery(id), cancellationToken);
         return inquiry is null

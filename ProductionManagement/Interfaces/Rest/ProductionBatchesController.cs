@@ -30,7 +30,8 @@ public class ProductionBatchesController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateProductionBatch([FromBody] CreateProductionBatchResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = RegisterProductionBatchCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
@@ -46,7 +47,8 @@ public class ProductionBatchesController(
     [ProducesResponseType<IEnumerable<ProductionBatchResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetProductionBatches([FromQuery] long? receptionId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var batches = await queryService.Handle(new GetProductionBatchesQuery(receptionId), cancellationToken);
         return Ok(batches.Select(ProductionBatchResourceFromEntityAssembler.ToResourceFromEntity));
@@ -57,7 +59,8 @@ public class ProductionBatchesController(
     [ProducesResponseType<ProductionBatchResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProductionBatchById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetProductionBatchById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var batch = await queryService.Handle(new GetProductionBatchByIdQuery(id), cancellationToken);
         return batch is null

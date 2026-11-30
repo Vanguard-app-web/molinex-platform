@@ -45,7 +45,8 @@ public static class ModelBuilderExtensions
             batch.Property(b => b.Code)
                 .HasConversion(code => code.Value, value => new BatchCode(value))
                 .HasMaxLength(BatchCode.MaxLength).UseCollation(CaseInsensitiveCollation).IsRequired();
-            batch.HasIndex(b => b.Code).IsUnique();
+            batch.Property<long>("MillId").HasDefaultValue(1L).IsRequired();
+            batch.HasIndex("MillId", nameof(ProductionBatch.Code)).IsUnique();
             batch.Property(b => b.ReceptionId)
                 .HasConversion(new StronglyTypedIdConverter<RawMaterialReceptionId, long>(value => new RawMaterialReceptionId(value)))
                 .IsRequired();

@@ -1,9 +1,6 @@
-using System.Text.Json.Serialization;
-
 namespace Molinex.Platform.AssetAndMaintenanceManagement.Interfaces.Rest.Resources;
 
 public record CreateMaintenanceRecordResource(
-    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     long MachineId,
     string Type,
     DateTime PerformedAt,
@@ -17,8 +14,8 @@ public record CreateMaintenanceRecordResource(
     int? DowntimeMinutes);
 
 public record MaintenanceRecordResource(
-    string Id,
-    string MachineId,
+    long Id,
+    long MachineId,
     string Type,
     DateTime PerformedAt,
     string Description,

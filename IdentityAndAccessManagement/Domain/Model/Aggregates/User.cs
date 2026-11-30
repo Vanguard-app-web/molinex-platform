@@ -6,7 +6,32 @@ namespace Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates;
 
 public class User : AuditableAggregateRoot
 {
-    public const string AdministratorRole = "Administrator";
+    public const string AdministratorRole = "ADMINISTRATOR";
+    public string FullName { get; private set; } = "Administrador Demo";
+    public string JobTitle { get; private set; } = "";
+    public string PhoneNumber { get; private set; } = "";
+    public long MillId { get; private set; } = 1;
+    public string Status => Active ? "ACTIVE" : "INACTIVE";
+    public int TokenVersion { get; private set; }
+    public void EndSessions() => TokenVersion++;
+    public static readonly string[] Roles = ["ADMINISTRATOR", "PRODUCTION_OPERATOR", "MAINTENANCE_TECHNICIAN"];
+    public static User Register(EmailAddress email, string hash, string fullName, string role, long millId)
+    {
+        Guard.Against(!Roles.Contains(role) || millId <= 0, IamErrors.InvalidUserData);
+        var user = new User(email, hash, role) { MillId = millId };
+        user.UpdateProfile(fullName, "", ""); return user;
+    }
+    public void UpdateProfile(string name, string job, string phone)
+    {
+        Guard.Against(string.IsNullOrWhiteSpace(name) || name.Length > 150 || job.Length > 100 || phone.Length > 30, IamErrors.InvalidUserData);
+        var digits=System.Text.RegularExpressions.Regex.Replace(phone,"[^0-9]","");
+        Guard.Against(phone.Length>0 && (!System.Text.RegularExpressions.Regex.IsMatch(phone,@"^\+?[0-9\s().-]+$") || digits.Length<7 || digits.Length>15),IamErrors.InvalidUserData);
+        FullName=name.Trim(); JobTitle=job.Trim(); PhoneNumber=phone.Trim();
+    }
+    public void AssignRole(string role)
+    {
+        Guard.Against(!Roles.Contains(role), IamErrors.InvalidUserData); Role=role; TokenVersion++;
+    }
 
     private User()
     {

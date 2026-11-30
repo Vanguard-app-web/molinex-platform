@@ -28,7 +28,8 @@ public class RawMaterialReceptionsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateRawMaterialReception([FromBody] CreateRawMaterialReceptionResource resource,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var command = RecordRawMaterialReceptionCommandFromResourceAssembler.ToCommandFromResource(resource);
         var result = await mediator
@@ -43,7 +44,8 @@ public class RawMaterialReceptionsController(
     [EndpointSummary("List raw material receptions")]
     [ProducesResponseType<IEnumerable<RawMaterialReceptionResource>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetAllRawMaterialReceptions(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAllRawMaterialReceptions(CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var receptions = await queryService.Handle(new GetAllRawMaterialReceptionsQuery(), cancellationToken);
         return Ok(receptions.Select(RawMaterialReceptionResourceFromEntityAssembler.ToResourceFromEntity));
@@ -54,7 +56,8 @@ public class RawMaterialReceptionsController(
     [ProducesResponseType<RawMaterialReceptionResource>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetRawMaterialReceptionById(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetRawMaterialReceptionById(long id, CancellationToken cancellationToken,
+        [FromHeader(Name = "Accept-Language")] string? acceptLanguage = null)
     {
         var reception = await queryService.Handle(new GetRawMaterialReceptionByIdQuery(id), cancellationToken);
         return reception is null

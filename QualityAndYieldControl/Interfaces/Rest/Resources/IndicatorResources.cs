@@ -1,7 +1,7 @@
 namespace Molinex.Platform.QualityAndYieldControl.Interfaces.Rest.Resources;
 
 public record YieldIndicatorResource(
-    string ProductionRecordId,
+    long ProductionRecordId,
     decimal? YieldPercentage,
     bool Available,
     IEnumerable<decimal?> WastePercentages);
@@ -13,9 +13,9 @@ public record YieldIndicatorsResource(
     IEnumerable<YieldIndicatorResource> Results);
 
 public record RiceCompositionItemResource(
-    string ProductionRecordId,
+    long ProductionRecordId,
     decimal WholeGrainPercentage,
     decimal BrokenGrainPercentage,
     DateTime AssessedAt);
 
-public record RiceCompositionResource(string BatchId, bool Available, IEnumerable<RiceCompositionItemResource> Results);
+public record RiceCompositionResource(long BatchId, bool Available, IEnumerable<RiceCompositionItemResource> Results);

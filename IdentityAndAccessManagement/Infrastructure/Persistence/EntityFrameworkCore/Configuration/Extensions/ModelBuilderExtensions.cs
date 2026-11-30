@@ -13,6 +13,7 @@ public static class ModelBuilderExtensions
         {
             user.ToTable("users");
             user.HasKey(u => u.Id);
+            user.Ignore(u => u.Status);
             user.Property(u => u.Id)
                 .HasConversion(new StronglyTypedIdConverter<UserId, long>(value => new UserId(value)))
                 .ValueGeneratedOnAdd();
@@ -23,6 +24,20 @@ public static class ModelBuilderExtensions
             user.Property(u => u.PasswordHash).HasMaxLength(100).IsRequired();
             user.Property(u => u.Role).HasMaxLength(50).IsRequired();
             user.Property(u => u.Active).IsRequired();
+            user.Property(u => u.FullName).HasMaxLength(150).HasDefaultValue("Administrator").IsRequired();
+            user.Property(u => u.JobTitle).HasMaxLength(100).HasDefaultValue(string.Empty).IsRequired();
+            user.Property(u => u.PhoneNumber).HasMaxLength(30).HasDefaultValue(string.Empty).IsRequired();
+            user.Property(u => u.MillId).HasDefaultValue(1L).IsRequired();
+            user.Property(u => u.TokenVersion).HasDefaultValue(0).IsRequired();
+        });
+
+        builder.Entity<RiceMill>(mill =>
+        {
+            mill.ToTable("rice_mills");
+            mill.HasKey(m => m.Id);
+            mill.Property(m => m.Id).ValueGeneratedNever();
+            mill.Property(m => m.Name).HasMaxLength(150).IsRequired();
+            mill.Property(m => m.Location).HasMaxLength(200).IsRequired();
         });
     }
 }

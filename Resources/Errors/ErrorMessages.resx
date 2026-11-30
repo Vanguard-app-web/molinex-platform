@@ -37,6 +37,7 @@
   <data name="Production.InvalidProcessName" xml:space="preserve"><value>The process name is required and cannot exceed 100 characters.</value></data>
   <data name="Production.InvalidProductionPeriod" xml:space="preserve"><value>The start date is required and the finish date cannot precede it.</value></data>
   <data name="Production.InvalidProductionStatus" xml:space="preserve"><value>The status must be PENDING, IN_PROGRESS, COMPLETED or CANCELLED.</value></data>
+  <data name="Production.InvalidStatusTransition" xml:space="preserve"><value>The production status cannot move backwards or leave a terminal state.</value></data>
   <data name="Production.InvalidReceptionDate" xml:space="preserve"><value>The reception date is required and cannot be in the future.</value></data>
   <data name="Production.InvalidRegistrationDate" xml:space="preserve"><value>The batch registration date is required.</value></data>
   <data name="Production.InvalidSupplier" xml:space="preserve"><value>The supplier is required and cannot exceed 100 characters.</value></data>

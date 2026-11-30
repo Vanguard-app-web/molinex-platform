@@ -36,6 +36,12 @@ namespace Molinex.Platform.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
                     b.Property<string>("Model")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -65,9 +71,9 @@ namespace Molinex.Platform.Migrations
                     b.HasKey("Id")
                         .HasName("pk_machines");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("MillId", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ux_machines_code");
+                        .HasDatabaseName("ux_machines_mill_id_code");
 
                     b.ToTable("machines", (string)null);
                 });
@@ -97,6 +103,12 @@ namespace Molinex.Platform.Migrations
                     b.Property<long>("MachineId")
                         .HasColumnType("bigint")
                         .HasColumnName("machine_id");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
 
                     b.Property<DateTime>("PerformedAt")
                         .HasColumnType("datetime(6)")
@@ -173,6 +185,120 @@ namespace Molinex.Platform.Migrations
                     b.ToTable("commercial_inquiries", (string)null);
                 });
 
+            modelBuilder.Entity("Molinex.Platform.CommercialEngagement.Domain.Model.Aggregates.PlanPurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActiveUntil")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("active_until");
+
+                    b.Property<string>("CheckoutId")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("checkout_id");
+
+                    b.Property<string>("CheckoutUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)")
+                        .HasColumnName("checkout_url");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime?>("LastPaymentEventAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("last_payment_event_at");
+
+                    b.Property<long?>("MillId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mill_id");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("plan_code");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("SubscriptionId")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plan_purchases");
+
+                    b.HasIndex("CheckoutId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_plan_purchases_checkout_id");
+
+                    b.HasIndex("SubscriptionId")
+                        .HasDatabaseName("ix_plan_purchases_subscription_id");
+
+                    b.HasIndex("MillId", "State")
+                        .HasDatabaseName("ix_plan_purchases_mill_id_state");
+
+                    b.ToTable("plan_purchases", (string)null);
+                });
+
+            modelBuilder.Entity("Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates.RiceMill", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rice_mills");
+
+                    b.ToTable("rice_mills", (string)null);
+                });
+
             modelBuilder.Entity("Molinex.Platform.IdentityAndAccessManagement.Domain.Model.Aggregates.User", b =>
                 {
                     b.Property<long>("Id")
@@ -194,17 +320,53 @@ namespace Molinex.Platform.Migrations
                         .HasColumnType("varchar(254)")
                         .HasColumnName("email");
 
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)")
+                        .HasDefaultValue("Administrator")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("JobTitle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasDefaultValue("")
+                        .HasColumnName("job_title");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("")
+                        .HasColumnName("phone_number");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)")
                         .HasColumnName("role");
+
+                    b.Property<int>("TokenVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("token_version");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)")
@@ -218,6 +380,134 @@ namespace Molinex.Platform.Migrations
                         .HasDatabaseName("ux_users_email");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("Molinex.Platform.OperationalIntelligence.Domain.Model.Aggregates.OperationalAlert", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("MachineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("machine_id");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("message");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
+                    b.Property<string>("NotificationStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("notification_status");
+
+                    b.Property<long>("ReadingId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reading_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operational_alerts");
+
+                    b.HasIndex("ReadingId")
+                        .HasDatabaseName("ix_operational_alerts_reading_id");
+
+                    b.HasIndex("MillId", "NotificationStatus")
+                        .HasDatabaseName("ix_operational_alerts_mill_id_notification_status");
+
+                    b.ToTable("operational_alerts", (string)null);
+                });
+
+            modelBuilder.Entity("Molinex.Platform.OperationalIntelligence.Domain.Model.Aggregates.OperationalReading", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Anomalous")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("anomalous");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("MachineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("machine_id");
+
+                    b.Property<decimal>("Maximum")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("maximum");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("metric");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
+                    b.Property<decimal>("Minimum")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("minimum");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operational_readings");
+
+                    b.HasIndex("MillId", "RecordedAt")
+                        .HasDatabaseName("ix_operational_readings_mill_id_recorded_at");
+
+                    b.ToTable("operational_readings", (string)null);
                 });
 
             modelBuilder.Entity("Molinex.Platform.ProductionManagement.Domain.Model.Aggregates.ProductionBatch", b =>
@@ -238,6 +528,12 @@ namespace Molinex.Platform.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
                     b.Property<long>("ReceptionId")
                         .HasColumnType("bigint")
                         .HasColumnName("reception_id");
@@ -253,12 +549,12 @@ namespace Molinex.Platform.Migrations
                     b.HasKey("Id")
                         .HasName("pk_production_batches");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ux_production_batches_code");
-
                     b.HasIndex("ReceptionId")
                         .HasDatabaseName("ix_production_batches_reception_id");
+
+                    b.HasIndex("MillId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_production_batches_mill_id_code");
 
                     b.ToTable("production_batches", (string)null);
                 });
@@ -277,6 +573,12 @@ namespace Molinex.Platform.Migrations
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)")
@@ -301,6 +603,12 @@ namespace Molinex.Platform.Migrations
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
 
                     b.Property<string>("Origin")
                         .IsRequired()
@@ -343,6 +651,12 @@ namespace Molinex.Platform.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
                     b.Property<long>("ProductionRecordId")
                         .HasColumnType("bigint")
                         .HasColumnName("production_record_id");
@@ -371,6 +685,12 @@ namespace Molinex.Platform.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
                     b.Property<long>("ProductionRecordId")
                         .HasColumnType("bigint")
                         .HasColumnName("production_record_id");
@@ -390,6 +710,49 @@ namespace Molinex.Platform.Migrations
                         .HasDatabaseName("ix_waste_records_production_record_id");
 
                     b.ToTable("waste_records", (string)null);
+                });
+
+            modelBuilder.Entity("Molinex.Platform.ReportingAndAnalytics.Domain.Model.Aggregates.GeneratedReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("From")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("from");
+
+                    b.Property<long>("MillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("mill_id");
+
+                    b.Property<string>("SummaryJson")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("summary_json");
+
+                    b.Property<DateTime>("To")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("to");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_generated_reports");
+
+                    b.HasIndex("MillId", "CreatedAt")
+                        .HasDatabaseName("ix_generated_reports_mill_id_created_at");
+
+                    b.ToTable("generated_reports", (string)null);
                 });
 
             modelBuilder.Entity("Molinex.Platform.Shared.Infrastructure.Persistence.EntityFrameworkCore.Outbox.OutboxMessage", b =>
@@ -498,6 +861,18 @@ namespace Molinex.Platform.Migrations
 
                     b.Navigation("Responsible")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Molinex.Platform.OperationalIntelligence.Domain.Model.Aggregates.OperationalAlert", b =>
+                {
+                    b.HasOne("Molinex.Platform.OperationalIntelligence.Domain.Model.Aggregates.OperationalReading", "Reading")
+                        .WithMany()
+                        .HasForeignKey("ReadingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operational_alerts_reading_id");
+
+                    b.Navigation("Reading");
                 });
 
             modelBuilder.Entity("Molinex.Platform.ProductionManagement.Domain.Model.Aggregates.ProductionBatch", b =>

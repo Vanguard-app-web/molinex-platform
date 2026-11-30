@@ -38,6 +38,9 @@ public static class ProductionErrors
     public static readonly Error InvalidProductionStatus =
         Error.Validation("Production.InvalidProductionStatus", "The status must be PENDING, IN_PROGRESS, COMPLETED or CANCELLED.");
 
+    public static readonly Error InvalidStatusTransition =
+        Error.Validation("Production.InvalidStatusTransition", "The production status cannot move backwards or leave a terminal state.");
+
     public static readonly Error CompletedRequiresFinishDate =
         Error.Validation("Production.CompletedRequiresFinishDate", "A completed process requires its finish date.");
 
